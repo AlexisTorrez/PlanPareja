@@ -1,0 +1,158 @@
+package com.planpareja.app.data.remote.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class UsuarioDto(
+    val id: String,
+    val email: String,
+    val nombre: String,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("fcm_token") val fcmToken: String? = null
+)
+
+@Serializable
+data class ParejaDto(
+    val id: String,
+    val nombre: String,
+    @SerialName("fecha_aniversario") val fechaAniversario: String? = null
+)
+
+@Serializable
+data class ParejaUpdateDto(
+    val nombre: String,
+    @SerialName("fecha_aniversario") val fechaAniversario: String? = null
+)
+
+@Serializable
+data class ParejaMiembroDto(
+    val id: Long? = null,
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("usuario_id") val usuarioId: String,
+    val rol: String = "miembro"
+)
+
+@Serializable
+data class InvitacionParejaDto(
+    val id: String,
+    @SerialName("pareja_id") val parejaId: String,
+    val codigo: String,
+    @SerialName("expira_en") val expiraEn: String,
+    val usado: Boolean = false
+)
+
+@Serializable
+data class EventoDto(
+    val id: String,
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("creado_por") val creadoPor: String,
+    val titulo: String,
+    val descripcion: String? = null,
+    @SerialName("portada_url") val portadaUrl: String? = null,
+    @SerialName("link_post") val linkPost: String? = null,
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    @SerialName("fecha_fin") val fechaFin: String,
+    @SerialName("ubicacion_texto") val ubicacionTexto: String? = null,
+    @SerialName("costo_por_persona") val costoPorPersona: Double = 0.0,
+    val estado: String = "propuesta",
+    val categoria: String = "Cita",
+    val puntuacion: Int? = null,
+    @SerialName("nota_recuerdo") val notaRecuerdo: String? = null
+)
+
+@Serializable
+data class EventoInsertDto(
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("creado_por") val creadoPor: String,
+    val titulo: String,
+    val descripcion: String? = null,
+    @SerialName("portada_url") val portadaUrl: String? = null,
+    @SerialName("link_post") val linkPost: String? = null,
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    @SerialName("fecha_fin") val fechaFin: String,
+    @SerialName("ubicacion_texto") val ubicacionTexto: String? = null,
+    @SerialName("costo_por_persona") val costoPorPersona: Double = 0.0,
+    val estado: String = "propuesta",
+    val categoria: String = "Cita"
+)
+
+@Serializable
+data class EventoUpdateDto(
+    val titulo: String,
+    val descripcion: String? = null,
+    @SerialName("portada_url") val portadaUrl: String? = null,
+    @SerialName("link_post") val linkPost: String? = null,
+    @SerialName("fecha_inicio") val fechaInicio: String,
+    @SerialName("fecha_fin") val fechaFin: String,
+    @SerialName("ubicacion_texto") val ubicacionTexto: String? = null,
+    @SerialName("costo_por_persona") val costoPorPersona: Double = 0.0,
+    val estado: String,
+    val categoria: String
+)
+
+@Serializable
+data class EventoCompletarUpdateDto(
+    val estado: String = "completado",
+    val puntuacion: Int,
+    @SerialName("nota_recuerdo") val notaRecuerdo: String? = null,
+    val categoria: String
+)
+
+@Serializable
+data class EventoEstadoUpdateDto(
+    val estado: String
+)
+
+@Serializable
+data class EventoFotoDto(
+    val id: String? = null,
+    @SerialName("evento_id") val eventoId: String,
+    @SerialName("subido_por") val subidoPor: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("url_publica") val urlPublica: String
+)
+
+@Serializable
+data class CrearParejaRpcParams(
+    @SerialName("p_nombre") val nombre: String,
+    @SerialName("p_fecha_aniversario") val fechaAniversario: String? = null
+)
+
+@Serializable
+data class RegenerarCodigoRpcParams(
+    @SerialName("p_pareja_id") val parejaId: String
+)
+
+@Serializable
+data class UnirseCodigoRpcParams(
+    @SerialName("p_codigo") val codigo: String
+)
+
+@Serializable
+data class CrearParejaRpcResponse(
+    @SerialName("pareja_id") val parejaId: String,
+    val codigo: String,
+    @SerialName("expira_en") val expiraEn: String
+)
+
+@Serializable
+data class UnirseParejaRpcResponse(
+    @SerialName("pareja_id") val parejaId: String
+)
+
+@Serializable
+data class PrevisualizarInvitacionRpcResponse(
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("pareja_nombre") val parejaNombre: String,
+    @SerialName("creador_nombre") val creadorNombre: String,
+    @SerialName("creador_avatar_url") val creadorAvatarUrl: String? = null
+)
+
+@Serializable
+data class DesvincularMiembroRpcResponse(
+    val desvinculado: Boolean = true,
+    @SerialName("nuevo_codigo") val nuevoCodigo: String? = null,
+    @SerialName("expira_en") val expiraEn: String? = null
+)
+

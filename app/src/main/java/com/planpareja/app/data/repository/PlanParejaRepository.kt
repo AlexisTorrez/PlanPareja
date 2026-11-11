@@ -1,0 +1,890 @@
+package com.planpareja.app.data.repository
+
+import com.planpareja.app.core.network.SupabaseProvider
+import com.planpareja.app.data.remote.dto.CrearParejaRpcResponse
+import com.planpareja.app.data.remote.dto.DesvincularMiembroRpcResponse
+import com.planpareja.app.data.remote.dto.EventoCompletarUpdateDto
+import com.planpareja.app.data.remote.dto.EventoDto
+import com.planpareja.app.data.remote.dto.EventoEstadoUpdateDto
+import com.planpareja.app.data.remote.dto.EventoFotoDto
+import com.planpareja.app.data.remote.dto.EventoInsertDto
+import com.planpareja.app.data.remote.dto.EventoUpdateDto
+import com.planpareja.app.data.remote.dto.InvitacionParejaDto
+import com.planpareja.app.data.remote.dto.ParejaDto
+import com.planpareja.app.data.remote.dto.ParejaMiembroDto
+import com.planpareja.app.data.remote.dto.ParejaUpdateDto
+import com.planpareja.app.data.remote.dto.PrevisualizarInvitacionRpcResponse
+import com.planpareja.app.data.remote.dto.UnirseParejaRpcResponse
+import com.planpareja.app.data.remote.dto.UsuarioDto
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import com.planpareja.app.domain.model.CategoriaEvento
+import com.planpareja.app.domain.model.CompletarEventoInput
+import com.planpareja.app.domain.model.EstadoEvento
+import com.planpareja.app.domain.model.Evento
+import com.planpareja.app.domain.model.EventoFoto
+import com.planpareja.app.domain.model.InvitacionActiva
+import com.planpareja.app.domain.model.NuevoEventoInput
+import com.planpareja.app.domain.model.ParejaInfo
+import com.planpareja.app.domain.model.PrevisualizacionPareja
+import com.planpareja.app.domain.model.UsuarioPerfil
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+sealed interface EstadoSesionApp {
+    data object Cargando : EstadoSesionApp
+    data object NoAutenticado : EstadoSesionApp
+    data class SinPareja(val usuario: UsuarioPerfil, val esDemo: Boolean = false) : EstadoSesionApp
+    data class ConPareja(
+        val usuario: UsuarioPerfil,
+        val pareja: ParejaInfo,
+        val esDemo: Boolean = false
+    ) : EstadoSesionApp
+}
+
+class PlanParejaRepository {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val client: SupabaseClient? = SupabaseProvider.clientOrNull
+
+    private val _estadoSesion = MutableStateFlow<EstadoSesionApp>(EstadoSesionApp.Cargando)
+    val estadoSesion: StateFlow<EstadoSesionApp> = _estadoSesion.asStateFlow()
+
+    private val _eventos = MutableStateFlow<List<Evento>>(emptyList())
+    val eventos: StateFlow<List<Evento>> = _eventos.asStateFlow()
+
+    private var enModoDemo: Boolean = false
+
+    init {
+        if (client == null) {
+            _estadoSesion.value = EstadoSesionApp.NoAutenticado
+        } else {
+            scope.launch {
+                client.auth.sessionStatus.collect { status ->
+                    if (enModoDemo) return@collect
+                    when (status) {
+                        is SessionStatus.Initializing -> {
+                            _estadoSesion.value = EstadoSesionApp.Cargando
+                        }
+                        is SessionStatus.Authenticated -> {
+                            refrescarContextoRemoto()
+                        }
+                        is SessionStatus.NotAuthenticated,
+                        is SessionStatus.RefreshFailure -> {
+                            _eventos.value = emptyList()
+                            _estadoSesion.value = EstadoSesionApp.NoAutenticado
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // MODO DEMO INTERACTIVO (Precargado con los planes de ejemplo del proyecto)
+    // =========================================================================
+
+    fun iniciarModoDemo(saltarDirectoAPareja: Boolean = true) {
+        enModoDemo = true
+        val usuarioDemo = UsuarioPerfil(
+            id = "demo-user-1",
+            email = "sofia@planpareja.app",
+            nombre = "Sofía"
+        )
+        val companeroDemo = UsuarioPerfil(
+            id = "demo-user-2",
+            email = "mateo@planpareja.app",
+            nombre = "Mateo"
+        )
+
+        if (!saltarDirectoAPareja) {
+            _eventos.value = emptyList()
+            _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = usuarioDemo, esDemo = true)
+            return
+        }
+
+        val parejaDemo = ParejaInfo(
+            id = "demo-pareja-1",
+            nombre = "Sofía & Mateo",
+            fechaAniversario = LocalDate.of(2024, 6, 14),
+            miembros = listOf(usuarioDemo, companeroDemo),
+            invitacionActiva = null
+        )
+
+        _eventos.value = crearEventosEjemplo(parejaDemo.id, usuarioDemo, companeroDemo)
+        _estadoSesion.value = EstadoSesionApp.ConPareja(
+            usuario = usuarioDemo,
+            pareja = parejaDemo,
+            esDemo = true
+        )
+    }
+
+    suspend fun cerrarSesion() {
+        if (enModoDemo) {
+            enModoDemo = false
+            _eventos.value = emptyList()
+            _estadoSesion.value = EstadoSesionApp.NoAutenticado
+            return
+        }
+        client?.auth?.signOut()
+        _eventos.value = emptyList()
+        _estadoSesion.value = EstadoSesionApp.NoAutenticado
+    }
+
+    // =========================================================================
+    // SINCRONIZACIÓN REMOTA CON SUPABASE
+    // =========================================================================
+
+    suspend fun refrescarTodo() {
+        if (enModoDemo) return
+        refrescarContextoRemoto()
+    }
+
+    private suspend fun refrescarContextoRemoto() {
+        val supabase = client ?: return
+        val authUser = supabase.auth.currentUserOrNull() ?: run {
+            _estadoSesion.value = EstadoSesionApp.NoAutenticado
+            return
+        }
+
+        val perfil = runCatching {
+            supabase.from("usuarios")
+                .select {
+                    filter { eq("id", authUser.id) }
+                }
+                .decodeSingleOrNull<UsuarioDto>()
+        }.getOrNull()?.toDomain() ?: UsuarioPerfil(
+            id = authUser.id,
+            email = authUser.email.orEmpty(),
+            nombre = authUser.userMetadata?.get("full_name")?.toString()?.trim('"')
+                ?: authUser.email?.substringBefore("@")
+                ?: "Usuario"
+        )
+
+        val membresia = runCatching {
+            supabase.from("pareja_miembros")
+                .select {
+                    filter { eq("usuario_id", authUser.id) }
+                }
+                .decodeSingleOrNull<ParejaMiembroDto>()
+        }.getOrNull()
+
+        if (membresia == null) {
+            _eventos.value = emptyList()
+            _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
+            return
+        }
+
+        val parejaDto = supabase.from("parejas")
+            .select {
+                filter { eq("id", membresia.parejaId) }
+            }
+            .decodeSingleOrNull<ParejaDto>()
+
+        if (parejaDto == null) {
+            _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
+            return
+        }
+
+        val todasMembresias = supabase.from("pareja_miembros")
+            .select {
+                filter { eq("pareja_id", parejaDto.id) }
+            }
+            .decodeList<ParejaMiembroDto>()
+
+        val miembrosIds = todasMembresias.map { it.usuarioId }
+        val creadorId = todasMembresias.firstOrNull { it.rol == "creador" }?.usuarioId
+
+        val miembrosPerfiles = if (miembrosIds.isNotEmpty()) {
+            supabase.from("usuarios")
+                .select {
+                    filter { isIn("id", miembrosIds) }
+                }
+                .decodeList<UsuarioDto>()
+                .map { it.toDomain() }
+        } else {
+            listOf(perfil)
+        }
+
+        val invitacionActiva = if (miembrosPerfiles.size < 2) {
+            runCatching {
+                supabase.from("invitaciones_pareja")
+                    .select {
+                        filter {
+                            eq("pareja_id", parejaDto.id)
+                            eq("usado", false)
+                        }
+                        order("creado_en", Order.DESCENDING)
+                        limit(1)
+                    }
+                    .decodeSingleOrNull<InvitacionParejaDto>()
+            }.getOrNull()?.let { inv ->
+                val expira = parseTimestamp(inv.expiraEn)
+                if (expira.isAfter(ZonedDateTime.now())) {
+                    InvitacionActiva(codigo = inv.codigo, expiraEn = expira)
+                } else {
+                    null
+                }
+            }
+        } else {
+            null
+        }
+
+        val parejaInfo = ParejaInfo(
+            id = parejaDto.id,
+            nombre = parejaDto.nombre,
+            fechaAniversario = parejaDto.fechaAniversario?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            creadorId = creadorId,
+            miembros = miembrosPerfiles,
+            invitacionActiva = invitacionActiva
+        )
+
+        _estadoSesion.value = EstadoSesionApp.ConPareja(
+            usuario = perfil,
+            pareja = parejaInfo,
+            esDemo = false
+        )
+
+        cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
+    }
+
+    private suspend fun cargarEventosDePareja(
+        parejaId: String,
+        miembros: List<UsuarioPerfil>
+    ) {
+        val supabase = client ?: return
+        val mapaNombres = miembros.associate { it.id to it.nombre }
+
+        val eventosDto = supabase.from("eventos")
+            .select {
+                filter { eq("pareja_id", parejaId) }
+                order("fecha_inicio", Order.ASCENDING)
+            }
+            .decodeList<EventoDto>()
+
+        val idsEventos = eventosDto.map { it.id }
+        val fotosPorEvento = if (idsEventos.isNotEmpty()) {
+            runCatching {
+                supabase.from("evento_fotos")
+                    .select {
+                        filter { isIn("evento_id", idsEventos) }
+                    }
+                    .decodeList<EventoFotoDto>()
+            }.getOrDefault(emptyList())
+                .map { it.toDomain() }
+                .groupBy { it.eventoId }
+        } else {
+            emptyMap()
+        }
+
+        _eventos.value = eventosDto.map { dto ->
+            dto.toDomain(
+                nombreCreador = mapaNombres[dto.creadoPor],
+                fotos = fotosPorEvento[dto.id].orEmpty()
+            )
+        }
+    }
+
+    // =========================================================================
+    // OPERACIONES DE PAREJA (CREAR / UNIRSE / EDITAR / REGENERAR CÓDIGO)
+    // =========================================================================
+
+    suspend fun crearPareja(
+        nombrePareja: String,
+        fechaInicioRelacion: LocalDate
+    ): Result<InvitacionActiva> = runCatching {
+        val actual = _estadoSesion.value
+        if (enModoDemo) {
+            val usuario = (actual as? EstadoSesionApp.SinPareja)?.usuario
+                ?: UsuarioPerfil("demo-user-1", "demo@planpareja.app", "Vos")
+            val inv = InvitacionActiva(
+                codigo = "AMOR2026",
+                expiraEn = ZonedDateTime.now().plusHours(48)
+            )
+            val pareja = ParejaInfo(
+                id = "demo-pareja-creada",
+                nombre = nombrePareja.ifBlank { "Nuestra Pareja" },
+                fechaAniversario = fechaInicioRelacion,
+                miembros = listOf(usuario),
+                invitacionActiva = inv
+            )
+            _eventos.value = crearEventosEjemplo(pareja.id, usuario, null)
+            _estadoSesion.value = EstadoSesionApp.ConPareja(usuario, pareja, esDemo = true)
+            return@runCatching inv
+        }
+
+        val supabase = client ?: error("Falta configurar SUPABASE_URL en local.properties")
+        val response = supabase.postgrest.rpc(
+            function = "crear_pareja_con_codigo",
+            parameters = buildJsonObject {
+                put("p_nombre", nombrePareja.trim().ifEmpty { "Nuestra Pareja" })
+                put("p_fecha_aniversario", fechaInicioRelacion.toString())
+            }
+        ).decodeAs<CrearParejaRpcResponse>()
+
+        val inv = InvitacionActiva(
+            codigo = response.codigo,
+            expiraEn = parseTimestamp(response.expiraEn)
+        )
+        refrescarContextoRemoto()
+        inv
+    }
+
+    suspend fun previsualizarInvitacion(codigo: String): Result<PrevisualizacionPareja> = runCatching {
+        val limpio = codigo.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        require(limpio.length >= 6) { "Ingresá un código válido de invitación." }
+
+        if (enModoDemo) {
+            return@runCatching PrevisualizacionPareja(
+                parejaId = "demo-pareja-1",
+                parejaNombre = "Sofía & Mateo",
+                creadorNombre = "Sofía"
+            )
+        }
+
+        val supabase = client ?: error("Falta configurar SUPABASE_URL en local.properties")
+        val res = supabase.postgrest.rpc(
+            function = "previsualizar_invitacion",
+            parameters = buildJsonObject {
+                put("p_codigo", limpio)
+            }
+        ).decodeAs<PrevisualizarInvitacionRpcResponse>()
+
+        PrevisualizacionPareja(
+            parejaId = res.parejaId,
+            parejaNombre = res.parejaNombre,
+            creadorNombre = res.creadorNombre,
+            creadorAvatarUrl = res.creadorAvatarUrl
+        )
+    }
+
+    suspend fun unirseConCodigo(codigo: String): Result<Unit> = runCatching {
+        val limpio = codigo.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        require(limpio.length >= 6) { "Ingresá un código válido de invitación." }
+
+        if (enModoDemo) {
+            iniciarModoDemo(saltarDirectoAPareja = true)
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Falta configurar SUPABASE_URL en local.properties")
+        supabase.postgrest.rpc(
+            function = "unirse_con_codigo",
+            parameters = buildJsonObject {
+                put("p_codigo", limpio)
+            }
+        ).decodeAs<UnirseParejaRpcResponse>()
+
+        refrescarContextoRemoto()
+    }
+
+    suspend fun desvincularMiembro(miembroId: String): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una pareja activa")
+
+        if (enModoDemo) {
+            val nuevoCodigo = InvitacionActiva(
+                codigo = "AMOR2026",
+                expiraEn = ZonedDateTime.now().plusHours(48)
+            )
+            val usuarioActual = sesion.usuario
+            val parejaActualizada = sesion.pareja.copy(
+                miembros = listOf(usuarioActual),
+                invitacionActiva = nuevoCodigo
+            )
+            _estadoSesion.value = EstadoSesionApp.ConPareja(
+                usuario = usuarioActual,
+                pareja = parejaActualizada,
+                esDemo = true
+            )
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.postgrest.rpc(
+            function = "desvincular_miembro_pareja",
+            parameters = buildJsonObject {
+                put("p_pareja_id", sesion.pareja.id)
+                put("p_miembro_id", miembroId)
+            }
+        ).decodeAs<DesvincularMiembroRpcResponse>()
+
+        refrescarContextoRemoto()
+    }
+
+    suspend fun eliminarPareja(): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una pareja activa")
+
+        if (enModoDemo) {
+            _eventos.value = emptyList()
+            _estadoSesion.value = EstadoSesionApp.SinPareja(
+                usuario = sesion.usuario,
+                esDemo = true
+            )
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.postgrest.rpc(
+            function = "eliminar_pareja",
+            parameters = buildJsonObject {
+                put("p_pareja_id", sesion.pareja.id)
+            }
+        )
+
+        refrescarContextoRemoto()
+    }
+
+    suspend fun actualizarPerfilUsuario(nuevoNombre: String): Result<Unit> = runCatching {
+        val actual = _estadoSesion.value
+        val usuario = when (actual) {
+            is EstadoSesionApp.SinPareja -> actual.usuario
+            is EstadoSesionApp.ConPareja -> actual.usuario
+            else -> error("No hay usuario autenticado")
+        }
+
+        val nombreLimpio = nuevoNombre.trim().ifEmpty { usuario.nombre }
+
+        if (enModoDemo) {
+            val actualizado = usuario.copy(nombre = nombreLimpio)
+            when (actual) {
+                is EstadoSesionApp.SinPareja -> {
+                    _estadoSesion.value = actual.copy(usuario = actualizado)
+                }
+                is EstadoSesionApp.ConPareja -> {
+                    val miembrosNuevos = actual.pareja.miembros.map {
+                        if (it.id == usuario.id) actualizado else it
+                    }
+                    _estadoSesion.value = actual.copy(
+                        usuario = actualizado,
+                        pareja = actual.pareja.copy(miembros = miembrosNuevos)
+                    )
+                }
+                is EstadoSesionApp.Cargando,
+                is EstadoSesionApp.NoAutenticado -> Unit
+            }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("usuarios").update(
+            buildJsonObject { put("nombre", nombreLimpio) }
+        ) {
+            filter { eq("id", usuario.id) }
+        }
+
+        refrescarContextoRemoto()
+    }
+
+    suspend fun regenerarCodigoInvitacion(): Result<InvitacionActiva> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una pareja activa")
+
+        if (enModoDemo) {
+            val nuevo = InvitacionActiva(
+                codigo = UUID.randomUUID().toString().replace("-", "").take(8).uppercase(),
+                expiraEn = ZonedDateTime.now().plusHours(48)
+            )
+            _estadoSesion.value = sesion.copy(
+                pareja = sesion.pareja.copy(invitacionActiva = nuevo)
+            )
+            return@runCatching nuevo
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        val res = supabase.postgrest.rpc(
+            function = "regenerar_codigo_invitacion",
+            parameters = buildJsonObject {
+                put("p_pareja_id", sesion.pareja.id)
+            }
+        ).decodeAs<CrearParejaRpcResponse>()
+
+        refrescarContextoRemoto()
+        InvitacionActiva(codigo = res.codigo, expiraEn = parseTimestamp(res.expiraEn))
+    }
+
+    suspend fun actualizarDatosPareja(
+        nuevoNombre: String,
+        nuevaFechaAniversario: LocalDate
+    ): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay pareja activa")
+
+        if (enModoDemo) {
+            _estadoSesion.value = sesion.copy(
+                pareja = sesion.pareja.copy(
+                    nombre = nuevoNombre.trim().ifEmpty { sesion.pareja.nombre },
+                    fechaAniversario = nuevaFechaAniversario
+                )
+            )
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("parejas").update(
+            ParejaUpdateDto(
+                nombre = nuevoNombre.trim().ifEmpty { sesion.pareja.nombre },
+                fechaAniversario = nuevaFechaAniversario.toString()
+            )
+        ) {
+            filter { eq("id", sesion.pareja.id) }
+        }
+        refrescarContextoRemoto()
+    }
+
+    // =========================================================================
+    // OPERACIONES DE EVENTOS Y ÁLBUM DE RECUERDOS
+    // =========================================================================
+
+    suspend fun guardarEvento(input: NuevoEventoInput): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("Debés estar en una pareja para guardar eventos")
+
+        val estadoObjetivo = if (input.confirmarDirectamente) {
+            EstadoEvento.CONFIRMADO
+        } else {
+            EstadoEvento.PROPUESTA
+        }
+
+        if (enModoDemo) {
+            val idEvento = input.eventoEditarId ?: UUID.randomUUID().toString()
+            val nuevo = Evento(
+                id = idEvento,
+                parejaId = sesion.pareja.id,
+                creadoPor = sesion.usuario.id,
+                nombreCreador = sesion.usuario.nombre,
+                titulo = input.titulo.trim(),
+                descripcion = input.descripcion?.trim()?.ifEmpty { null },
+                portadaUrl = input.portadaExistenteUrl,
+                linkPost = input.linkPost?.trim()?.ifEmpty { null },
+                fechaInicio = input.fechaInicio,
+                fechaFin = input.fechaFin,
+                ubicacionTexto = input.ubicacionTexto?.trim()?.ifEmpty { null },
+                costoPorPersona = input.costoPorPersona.coerceAtLeast(0.0),
+                estado = estadoObjetivo,
+                categoria = input.categoria
+            )
+            val listaActual = _eventos.value.toMutableList()
+            val idx = listaActual.indexOfFirst { it.id == idEvento }
+            if (idx >= 0) {
+                listaActual[idx] = nuevo
+            } else {
+                listaActual.add(nuevo)
+            }
+            _eventos.value = listaActual.sortedBy { it.fechaInicio }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        var portadaFinalUrl = input.portadaExistenteUrl
+        if (input.nuevaPortadaBytes != null) {
+            val ruta = "${sesion.pareja.id}/portada_${UUID.randomUUID()}.jpg"
+            val bucket = supabase.storage.from("eventos-media")
+            bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
+                upsert = true
+            }
+            portadaFinalUrl = bucket.publicUrl(ruta)
+        }
+
+        val inicioIso = input.fechaInicio.toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+        val finIso = input.fechaFin.toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+
+        if (input.eventoEditarId == null) {
+            supabase.from("eventos").insert(
+                EventoInsertDto(
+                    parejaId = sesion.pareja.id,
+                    creadoPor = sesion.usuario.id,
+                    titulo = input.titulo.trim(),
+                    descripcion = input.descripcion?.trim()?.ifEmpty { null },
+                    portadaUrl = portadaFinalUrl,
+                    linkPost = input.linkPost?.trim()?.ifEmpty { null },
+                    fechaInicio = inicioIso,
+                    fechaFin = finIso,
+                    ubicacionTexto = input.ubicacionTexto?.trim()?.ifEmpty { null },
+                    costoPorPersona = input.costoPorPersona.coerceAtLeast(0.0),
+                    estado = estadoObjetivo.dbValue,
+                    categoria = input.categoria.etiqueta
+                )
+            )
+        } else {
+            supabase.from("eventos").update(
+                EventoUpdateDto(
+                    titulo = input.titulo.trim(),
+                    descripcion = input.descripcion?.trim()?.ifEmpty { null },
+                    portadaUrl = portadaFinalUrl,
+                    linkPost = input.linkPost?.trim()?.ifEmpty { null },
+                    fechaInicio = inicioIso,
+                    fechaFin = finIso,
+                    ubicacionTexto = input.ubicacionTexto?.trim()?.ifEmpty { null },
+                    costoPorPersona = input.costoPorPersona.coerceAtLeast(0.0),
+                    estado = estadoObjetivo.dbValue,
+                    categoria = input.categoria.etiqueta
+                )
+            ) {
+                filter { eq("id", input.eventoEditarId) }
+            }
+        }
+
+        cargarEventosDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    suspend fun confirmarPropuesta(eventoId: String): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("Sin sesión activa")
+
+        if (enModoDemo) {
+            _eventos.value = _eventos.value.map {
+                if (it.id == eventoId) it.copy(estado = EstadoEvento.CONFIRMADO) else it
+            }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("eventos").update(
+            EventoEstadoUpdateDto(estado = EstadoEvento.CONFIRMADO.dbValue)
+        ) {
+            filter { eq("id", eventoId) }
+        }
+        cargarEventosDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    suspend fun marcarComoCompletado(input: CompletarEventoInput): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("Sin sesión activa")
+
+        if (enModoDemo) {
+            _eventos.value = _eventos.value.map { ev ->
+                if (ev.id == input.eventoId) {
+                    ev.copy(
+                        estado = EstadoEvento.COMPLETADO,
+                        puntuacion = input.puntuacion.coerceIn(1, 5),
+                        notaRecuerdo = input.notaRecuerdo?.trim()?.ifEmpty { null },
+                        categoria = input.categoria
+                    )
+                } else {
+                    ev
+                }
+            }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("eventos").update(
+            EventoCompletarUpdateDto(
+                estado = EstadoEvento.COMPLETADO.dbValue,
+                puntuacion = input.puntuacion.coerceIn(1, 5),
+                notaRecuerdo = input.notaRecuerdo?.trim()?.ifEmpty { null },
+                categoria = input.categoria.etiqueta
+            )
+        ) {
+            filter { eq("id", input.eventoId) }
+        }
+
+        if (input.nuevasFotosBytes.isNotEmpty()) {
+            val bucket = supabase.storage.from("eventos-media")
+            val nuevasFilas = input.nuevasFotosBytes.map { bytes ->
+                val ruta = "${sesion.pareja.id}/recuerdo_${input.eventoId}_${UUID.randomUUID()}.jpg"
+                bucket.upload(path = ruta, data = bytes) { upsert = true }
+                EventoFotoDto(
+                    eventoId = input.eventoId,
+                    subidoPor = sesion.usuario.id,
+                    storagePath = ruta,
+                    urlPublica = bucket.publicUrl(ruta)
+                )
+            }
+            supabase.from("evento_fotos").insert(nuevasFilas)
+        }
+
+        cargarEventosDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    suspend fun eliminarEvento(eventoId: String): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("Sin sesión activa")
+
+        if (enModoDemo) {
+            _eventos.value = _eventos.value.filterNot { it.id == eventoId }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("eventos").delete {
+            filter { eq("id", eventoId) }
+        }
+        cargarEventosDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    // =========================================================================
+    // HELPERS DE MAPEO Y DATOS DE EJEMPLO (PlanPareja.md)
+    // =========================================================================
+
+    private fun UsuarioDto.toDomain() = UsuarioPerfil(
+        id = id,
+        email = email,
+        nombre = nombre,
+        avatarUrl = avatarUrl
+    )
+
+    private fun EventoFotoDto.toDomain() = EventoFoto(
+        id = id ?: UUID.randomUUID().toString(),
+        eventoId = eventoId,
+        subidoPor = subidoPor,
+        storagePath = storagePath,
+        urlPublica = urlPublica
+    )
+
+    private fun EventoDto.toDomain(
+        nombreCreador: String?,
+        fotos: List<EventoFoto>
+    ) = Evento(
+        id = id,
+        parejaId = parejaId,
+        creadoPor = creadoPor,
+        nombreCreador = nombreCreador,
+        titulo = titulo,
+        descripcion = descripcion,
+        portadaUrl = portadaUrl,
+        linkPost = linkPost,
+        fechaInicio = parseTimestamp(fechaInicio),
+        fechaFin = parseTimestamp(fechaFin),
+        ubicacionTexto = ubicacionTexto,
+        costoPorPersona = costoPorPersona,
+        estado = EstadoEvento.fromDb(estado),
+        categoria = CategoriaEvento.fromEtiqueta(categoria),
+        puntuacion = puntuacion,
+        notaRecuerdo = notaRecuerdo,
+        fotosRecuerdo = fotos
+    )
+
+    private fun parseTimestamp(raw: String): ZonedDateTime {
+        val zone = ZoneId.systemDefault()
+        return runCatching {
+            OffsetDateTime.parse(raw).atZoneSameInstant(zone)
+        }.recoverCatching {
+            Instant.parse(raw).atZone(zone)
+        }.getOrElse {
+            ZonedDateTime.now(zone)
+        }
+    }
+
+    private fun crearEventosEjemplo(
+        parejaId: String,
+        usuario1: UsuarioPerfil,
+        usuario2: UsuarioPerfil?
+    ): List<Evento> {
+        val zone = ZoneId.systemDefault()
+        val hoy = LocalDate.now()
+        val anio = hoy.year
+        val mes = hoy.monthValue
+
+        fun fechaEnMesActualOSiguiente(dia: Int, hora: Int, minuto: Int = 0): ZonedDateTime {
+            val baseMes = LocalDate.of(anio, mes, dia.coerceAtMost(hoy.lengthOfMonth()))
+            val fechaReal = if (baseMes.isBefore(hoy)) baseMes.plusMonths(1) else baseMes
+            return fechaReal.atTime(hora, minuto).atZone(zone)
+        }
+
+        val inicioRango = fechaEnMesActualOSiguiente(22, 10, 0)
+        val finRango = inicioRango.plusDays(6).withHour(18).withMinute(0)
+
+        return listOf(
+            Evento(
+                id = "ev-ejemplo-1",
+                parejaId = parejaId,
+                creadoPor = usuario1.id,
+                nombreCreador = usuario1.nombre,
+                titulo = "Inauguración Paseo Costero San Isidro",
+                descripcion = "Recital de Adrián Berra, DJ en vivo, stands de gastronomía junto al río.",
+                linkPost = "https://instagram.com",
+                fechaInicio = fechaEnMesActualOSiguiente(15, 15, 0),
+                fechaFin = fechaEnMesActualOSiguiente(15, 19, 0),
+                ubicacionTexto = "Sebastián Elcano 1600, Martínez",
+                costoPorPersona = 0.0,
+                estado = EstadoEvento.CONFIRMADO,
+                categoria = CategoriaEvento.MUSICA
+            ),
+            Evento(
+                id = "ev-ejemplo-2",
+                parejaId = parejaId,
+                creadoPor = usuario2?.id ?: usuario1.id,
+                nombreCreador = usuario2?.nombre ?: usuario1.nombre,
+                titulo = "Feria de la Chinita · Cultura Venezolana",
+                descripcion = "Stands de comida típica, artesanías, música en vivo y paseo al aire libre.",
+                linkPost = "https://instagram.com",
+                fechaInicio = fechaEnMesActualOSiguiente(22, 10, 0),
+                fechaFin = fechaEnMesActualOSiguiente(22, 18, 0),
+                ubicacionTexto = "Parque 3 de Febrero, Palermo",
+                costoPorPersona = 0.0,
+                estado = EstadoEvento.PROPUESTA,
+                categoria = CategoriaEvento.COMIDA
+            ),
+            Evento(
+                id = "ev-ejemplo-3",
+                parejaId = parejaId,
+                creadoPor = usuario1.id,
+                nombreCreador = usuario1.nombre,
+                titulo = "Semana de Feria de Verano",
+                descripcion = "Evento multi-día con stands gastronómicos, artesanías y música al atardecer.",
+                linkPost = "https://instagram.com",
+                fechaInicio = inicioRango,
+                fechaFin = finRango,
+                ubicacionTexto = "Parque 3 de Febrero, Palermo",
+                costoPorPersona = 0.0,
+                estado = EstadoEvento.CONFIRMADO,
+                categoria = CategoriaEvento.PASEO
+            ),
+            Evento(
+                id = "ev-recuerdo-1",
+                parejaId = parejaId,
+                creadoPor = usuario1.id,
+                nombreCreador = usuario1.nombre,
+                titulo = "Noche de las Heladerías · CafecitoBA",
+                descripcion = "Probamos tres gustos nuevos caminando por Palermo.",
+                fechaInicio = hoy.minusDays(18).atTime(20, 0).atZone(zone),
+                fechaFin = hoy.minusDays(18).atTime(23, 0).atZone(zone),
+                ubicacionTexto = "Palermo Soho, CABA",
+                costoPorPersona = 6500.0,
+                estado = EstadoEvento.COMPLETADO,
+                categoria = CategoriaEvento.COMIDA,
+                puntuacion = 5,
+                notaRecuerdo = "Caminamos bajo las luces y terminamos eligiendo pistacho en las dos heladerías."
+            ),
+            Evento(
+                id = "ev-recuerdo-2",
+                parejaId = parejaId,
+                creadoPor = usuario2?.id ?: usuario1.id,
+                nombreCreador = usuario2?.nombre ?: usuario1.nombre,
+                titulo = "La Noche de los Museos",
+                descripcion = "Recorrido cultural nocturno con música en los jardines.",
+                fechaInicio = hoy.minusDays(34).atTime(19, 30).atZone(zone),
+                fechaFin = hoy.minusDays(34).atTime(23, 30).atZone(zone),
+                ubicacionTexto = "Av. del Libertador 1473, CABA",
+                costoPorPersona = 0.0,
+                estado = EstadoEvento.COMPLETADO,
+                categoria = CategoriaEvento.PASEO,
+                puntuacion = 5,
+                notaRecuerdo = "Nos perdimos buscando la terraza y encontramos el mejor concierto acústico."
+            )
+        )
+    }
+}
+

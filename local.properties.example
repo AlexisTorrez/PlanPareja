@@ -1,0 +1,6 @@
+# Copiar a local.properties y completar con tus credenciales reales
+sdk.dir=/ruta/a/tu/Android/Sdk
+SUPABASE_URL=https://tu-proyecto.supabase.co
+SUPABASE_PUBLISHABLE_KEY=tu_publishable_o_anon_key
+GOOGLE_WEB_CLIENT_ID=tu_web_client_id.apps.googleusercontent.com
+
