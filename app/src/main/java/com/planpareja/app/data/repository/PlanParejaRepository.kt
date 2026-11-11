@@ -558,7 +558,7 @@ class PlanParejaRepository {
 
     suspend fun guardarEvento(input: NuevoEventoInput): Result<Unit> = runCatching {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
-            ?: error("Debés estar en una pareja para guardar eventos")
+            ?: error("Debés estar en una pareja para guardar saliditas")
 
         val estadoObjetivo = if (input.confirmarDirectamente) {
             EstadoEvento.CONFIRMADO
@@ -843,7 +843,7 @@ class PlanParejaRepository {
                 creadoPor = usuario1.id,
                 nombreCreador = usuario1.nombre,
                 titulo = "Semana de Feria de Verano",
-                descripcion = "Evento multi-día con stands gastronómicos, artesanías y música al atardecer.",
+                descripcion = "Salidita multi-día con stands gastronómicos, artesanías y música al atardecer.",
                 linkPost = "https://instagram.com",
                 fechaInicio = inicioRango,
                 fechaFin = finRango,

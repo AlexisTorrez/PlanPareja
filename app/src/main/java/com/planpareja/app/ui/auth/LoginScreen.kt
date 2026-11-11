@@ -137,7 +137,7 @@ fun LoginScreen(
                     BeneficioItem(
                         icono = Icons.Outlined.PhotoLibrary,
                         titulo = "Álbum de Recuerdos",
-                        detalle = "Califiquen sus citas completadas y guarden fotos y anécdotas."
+                        detalle = "Califiquen sus saliditas completadas y guarden fotos y anécdotas."
                     )
                 }
             }

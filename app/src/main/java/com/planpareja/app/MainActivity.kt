@@ -77,7 +77,7 @@ private enum class TabPrincipal(
     val icono: ImageVector
 ) {
     INICIO("Inicio", Icons.Outlined.Home),
-    EVENTOS("Eventos", Icons.Outlined.CalendarMonth),
+    EVENTOS("Saliditas", Icons.Outlined.CalendarMonth),
     RECUERDOS("Recuerdos", Icons.Outlined.PhotoLibrary),
     PERFIL("Perfil", Icons.Outlined.Person)
 }

@@ -236,7 +236,7 @@ fun ProfileScreen(
             text = {
                 Text(
                     text = if (esAutoDesvinculacion) {
-                        "¿Estás seguro de que querés salir de la pareja '${pareja.nombre}'? Dejarás de tener acceso a los eventos compartidos."
+                        "¿Estás seguro de que querés salir de la pareja '${pareja.nombre}'? Dejarás de tener acceso a las saliditas compartidas."
                     } else {
                         "¿Desvincular a ${target.nombre} (${target.email})? Se generará un nuevo código limpio para que invites a tu pareja."
                     },
@@ -271,7 +271,7 @@ fun ProfileScreen(
             title = { Text("¿Eliminar la pareja definitivamente?") },
             text = {
                 Text(
-                    text = "Esta acción es irreversible: se borrará la pareja '${pareja.nombre}', todos los eventos, fotos y recuerdos guardados.",
+                    text = "Esta acción es irreversible: se borrará la pareja '${pareja.nombre}', todas las saliditas, fotos y recuerdos guardados.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -505,7 +505,7 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Eliminar esta pareja", style = MaterialTheme.typography.titleMedium.copy(color = Color(0xFFC0392B)))
-                            Text("Borra el espacio, eventos y recuerdos para ambos", style = MaterialTheme.typography.bodyMedium)
+                            Text("Borra el espacio, saliditas y recuerdos para ambos", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }

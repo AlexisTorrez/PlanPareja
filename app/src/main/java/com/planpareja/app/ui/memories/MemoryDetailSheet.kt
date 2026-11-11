@@ -362,7 +362,7 @@ fun MemoryDetailSheet(
             if (!evento.descripcion.isNullOrBlank() && evento.descripcion != evento.notaRecuerdo) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "DETALLES DE LA CITA",
+                        text = "DETALLES DE LA SALIDITA",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )

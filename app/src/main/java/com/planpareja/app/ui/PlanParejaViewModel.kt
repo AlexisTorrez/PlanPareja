@@ -293,7 +293,7 @@ class PlanParejaViewModel(
         viewModelScope.launch {
             repository.confirmarPropuesta(eventoId)
                 .onSuccess {
-                    _feedback.update { it.copy(mensaje = "¡Cita confirmada!") }
+                    _feedback.update { it.copy(mensaje = "¡Salidita confirmada!") }
                 }
                 .onFailure { err ->
                     _feedback.update { it.copy(mensaje = err.message ?: "No se pudo confirmar") }
@@ -323,7 +323,7 @@ class PlanParejaViewModel(
         viewModelScope.launch {
             repository.eliminarEvento(eventoId)
                 .onSuccess {
-                    _feedback.update { it.copy(mensaje = "Evento eliminado") }
+                    _feedback.update { it.copy(mensaje = "Salidita eliminada") }
                 }
         }
     }

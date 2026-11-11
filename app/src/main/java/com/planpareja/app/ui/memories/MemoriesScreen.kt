@@ -169,7 +169,7 @@ fun MemoriesScreen(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "CITAS VIVIDAS · ${recuerdosFiltrados.size}",
+                    text = "SALIDITAS VIVIDAS · ${recuerdosFiltrados.size}",
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -197,13 +197,13 @@ fun MemoriesScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Su álbum está esperando la primera cita completada",
+                            text = "Su álbum está esperando la primera salidita completada",
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Cuando marquen una salida como completada en Eventos, aparecerá acá con sus fotos y nota.",
+                            text = "Cuando marquen una salida como completada en Saliditas, aparecerá acá con sus fotos y nota.",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center
                         )

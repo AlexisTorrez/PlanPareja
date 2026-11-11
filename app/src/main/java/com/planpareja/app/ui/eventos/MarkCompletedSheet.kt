@@ -220,7 +220,7 @@ fun MarkCompletedSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Calificar la cita", style = MaterialTheme.typography.titleMedium)
+                    Text("Calificar la salidita", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         (1..5).forEach { valor ->
                             Icon(
@@ -243,7 +243,7 @@ fun MarkCompletedSheet(
             OutlinedTextField(
                 value = nota,
                 onValueChange = { nota = it },
-                placeholder = { Text("¿Qué fue lo más lindo o gracioso que pasó en esta cita?") },
+                placeholder = { Text("¿Qué fue lo más lindo o gracioso que pasó en esta salidita?") },
                 minLines = 3,
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(

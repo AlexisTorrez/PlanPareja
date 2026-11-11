@@ -144,7 +144,7 @@ fun EventsCalendarScreen(
                             style = MaterialTheme.typography.labelSmall
                         )
                         Text(
-                            text = "Nuestras Citas",
+                            text = "Nuestras Saliditas",
                             style = MaterialTheme.typography.headlineLarge
                         )
                     }
@@ -263,7 +263,7 @@ fun EventsCalendarScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "No hay eventos activos para este filtro",
+                                text = "No hay saliditas activas para este filtro",
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center
                             )
@@ -297,7 +297,7 @@ fun EventsCalendarScreen(
                 .align(Alignment.BottomEnd)
                 .padding(20.dp)
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Agregar evento")
+            Icon(Icons.Outlined.Add, contentDescription = "Agregar salidita")
         }
     }
 }
@@ -696,7 +696,7 @@ private fun EventoCardBanani(
                                 .weight(1f)
                                 .height(46.dp)
                         ) {
-                            Text("Confirmar cita", fontWeight = FontWeight.Bold, color = SurfaceWhite)
+                            Text("Confirmar salidita", fontWeight = FontWeight.Bold, color = SurfaceWhite)
                         }
                         Button(
                             onClick = onEditar,

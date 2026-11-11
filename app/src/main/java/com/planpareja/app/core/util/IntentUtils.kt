@@ -11,7 +11,7 @@ object IntentUtils {
     fun abrirEnGoogleMaps(context: Context, ubicacion: String?) {
         val query = ubicacion?.trim().orEmpty()
         if (query.isEmpty()) {
-            Toast.makeText(context, "Este evento no tiene ubicación cargada", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Esta salidita no tiene ubicación cargada", Toast.LENGTH_SHORT).show()
             return
         }
 

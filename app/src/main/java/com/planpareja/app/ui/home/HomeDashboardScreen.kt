@@ -472,7 +472,7 @@ fun HomeDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Próxima cita",
+                    text = "Próxima salidita",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
@@ -513,7 +513,7 @@ fun HomeDashboardScreen(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Todavía no hay citas agendadas", style = MaterialTheme.typography.titleMedium)
+                            Text("Todavía no hay saliditas agendadas", style = MaterialTheme.typography.titleMedium)
                             Text("Tocá para guardar el próximo plan juntos", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -521,7 +521,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // 5. Dos botones inferiores rápidos: "+ Nueva cita" y "Subir recuerdo"
+        // 5. Dos botones inferiores rápidos: "+ Nueva salidita" y "Subir recuerdo"
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -540,7 +540,7 @@ fun HomeDashboardScreen(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nueva cita", fontWeight = FontWeight.Bold)
+                    Text("Nueva salidita", fontWeight = FontWeight.Bold)
                 }
 
                 Button(

@@ -323,7 +323,7 @@ fun AddEditEventScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (eventoInicial == null) "Planear nueva cita" else "Editar cita",
+                        text = if (eventoInicial == null) "Planear nueva salidita" else "Editar salidita",
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
@@ -446,7 +446,7 @@ fun AddEditEventScreen(
         Spacer(modifier = Modifier.height(18.dp))
 
         // 3. Título y Categoría
-        Text("Título del evento", style = MaterialTheme.typography.titleMedium)
+        Text("Título de la salidita", style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = titulo,
@@ -683,7 +683,7 @@ fun AddEditEventScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = if (confirmarDirecto) "Se agenda como cita confirmada" else "Tu pareja podrá confirmarla luego",
+                        text = if (confirmarDirecto) "Se agenda como salidita confirmada" else "Tu pareja podrá confirmarla luego",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -704,7 +704,7 @@ fun AddEditEventScreen(
         if (mostrarDialogoEliminar && eventoInicial != null) {
             AlertDialog(
                 onDismissRequest = { mostrarDialogoEliminar = false },
-                title = { Text("¿Eliminar esta cita?", fontWeight = FontWeight.Bold) },
+                title = { Text("¿Eliminar esta salidita?", fontWeight = FontWeight.Bold) },
                 text = { Text("¿Estás seguro de que querés eliminar \"${eventoInicial.titulo}\"? Esta acción no se puede deshacer.") },
                 confirmButton = {
                     Button(
@@ -746,7 +746,7 @@ fun AddEditEventScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Eliminar cita",
+                            contentDescription = "Eliminar salidita",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(24.dp)
                         )
@@ -791,7 +791,7 @@ fun AddEditEventScreen(
                 Text(
                     text = when {
                         guardando -> "Guardando..."
-                        confirmarDirecto -> "Guardar Cita Confirmada"
+                        confirmarDirecto -> "Guardar Salidita Confirmada"
                         else -> "Guardar Propuesta"
                     },
                     fontWeight = FontWeight.Bold,
