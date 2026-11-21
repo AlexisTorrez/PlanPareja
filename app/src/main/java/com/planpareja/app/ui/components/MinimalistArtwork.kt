@@ -35,12 +35,17 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.UsuarioPerfil
-import com.planpareja.app.ui.theme.BlushPinkCircle
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.CoverAniversarioEnd
+import com.planpareja.app.ui.theme.CoverComidaEnd
+import com.planpareja.app.ui.theme.CoverComidaStart
+import com.planpareja.app.ui.theme.CoverMusicaStart
+import com.planpareja.app.ui.theme.CoverPaseoEnd
+import com.planpareja.app.ui.theme.CoverPaseoStart
+import com.planpareja.app.ui.theme.CoverViajeEnd
+import com.planpareja.app.ui.theme.CoverViajeStart
+import com.planpareja.app.ui.theme.LogoGradientEnd
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
 import com.planpareja.app.ui.theme.VioletPrimary
 
 @Composable
@@ -54,7 +59,7 @@ fun PlanParejaLogo(
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(VioletPrimary, Color(0xFF8B70E8))
+                    colors = listOf(VioletPrimary, LogoGradientEnd)
                 )
             ),
         contentAlignment = Alignment.Center
@@ -74,6 +79,7 @@ fun ParejaAvataresSuperpuestos(
     avatarSize: Dp = 54.dp,
     modifier: Modifier = Modifier
 ) {
+    val colors = PlanParejaTheme.colors
     val primero = miembros.getOrNull(0)
     val segundo = miembros.getOrNull(1)
 
@@ -81,15 +87,15 @@ fun ParejaAvataresSuperpuestos(
         AvatarMinimalista(
             usuario = primero,
             placeholderLetra = primero?.nombre?.firstOrNull()?.uppercase() ?: "♥",
-            fondo = VioletPrimary,
+            fondo = colors.accent,
             colorTexto = SurfaceWhite,
             size = avatarSize
         )
         AvatarMinimalista(
             usuario = segundo,
             placeholderLetra = segundo?.nombre?.firstOrNull()?.uppercase() ?: "+",
-            fondo = if (segundo != null) PlumDark else BlushPinkCircle,
-            colorTexto = if (segundo != null) SurfaceWhite else TextPrimary,
+            fondo = if (segundo != null) colors.plumCard else colors.blushCircle,
+            colorTexto = if (segundo != null) colors.onPlumText else colors.textPrimary,
             size = avatarSize,
             modifier = Modifier.offset(x = (-14).dp)
         )
@@ -105,11 +111,12 @@ fun AvatarMinimalista(
     size: Dp,
     modifier: Modifier = Modifier
 ) {
+    val colors = PlanParejaTheme.colors
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .border(3.dp, SurfaceWhite, CircleShape)
+            .border(3.dp, colors.surface, CircleShape)
             .background(fondo),
         contentAlignment = Alignment.Center
     ) {
@@ -138,16 +145,24 @@ fun PortadaEventoMinimalista(
     modifier: Modifier = Modifier,
     iconoSize: Dp = 40.dp
 ) {
-    val coloresGradiente = when (categoria) {
-        CategoriaEvento.MUSICA -> listOf(Color(0xFF392B5E), Color(0xFF7357D6))
-        CategoriaEvento.COMIDA -> listOf(Color(0xFFFBE4EC), Color(0xFFE7D8FC))
-        CategoriaEvento.PASEO -> listOf(Color(0xFFE3ECFF), Color(0xFFEDE4FC))
-        CategoriaEvento.VIAJE -> listOf(Color(0xFFE0F2FE), Color(0xFFE9E2FD))
-        CategoriaEvento.ANIVERSARIO -> listOf(Color(0xFFFDF0F5), Color(0xFFF8CBE0))
-        CategoriaEvento.CITA -> listOf(LavenderHero, LavenderPill)
+    val colors = PlanParejaTheme.colors
+    val coloresGradiente = if (colors.isDark) {
+        when (categoria) {
+            CategoriaEvento.MUSICA -> listOf(CoverMusicaStart, VioletPrimary)
+            else -> listOf(colors.heroContainer, colors.pillContainer)
+        }
+    } else {
+        when (categoria) {
+            CategoriaEvento.MUSICA -> listOf(CoverMusicaStart, VioletPrimary)
+            CategoriaEvento.COMIDA -> listOf(CoverComidaStart, CoverComidaEnd)
+            CategoriaEvento.PASEO -> listOf(CoverPaseoStart, CoverPaseoEnd)
+            CategoriaEvento.VIAJE -> listOf(CoverViajeStart, CoverViajeEnd)
+            CategoriaEvento.ANIVERSARIO -> listOf(colors.blushCard, CoverAniversarioEnd)
+            CategoriaEvento.CITA -> listOf(colors.heroContainer, colors.pillContainer)
+        }
     }
 
-    val esOscuro = categoria == CategoriaEvento.MUSICA
+    val esOscuro = categoria == CategoriaEvento.MUSICA || colors.isDark
     val tintIcono = if (esOscuro) SurfaceWhite else VioletPrimary
 
     val iconoCategoria = when (categoria) {

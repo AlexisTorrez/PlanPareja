@@ -3,17 +3,24 @@ package com.planpareja.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.planpareja.app.core.util.AlmanaqueHelper
+import com.planpareja.app.core.util.CeldaAlmanaque
 import com.planpareja.app.core.util.FiltroEventos
 import com.planpareja.app.data.repository.EstadoSesionApp
 import com.planpareja.app.data.repository.PlanParejaRepository
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.CompletarEventoInput
+import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.NuevoEventoInput
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -46,6 +53,67 @@ class PlanParejaViewModel(
 
     private val _feedback = MutableStateFlow(UiFeedbackState())
     val feedback: StateFlow<UiFeedbackState> = _feedback.asStateFlow()
+
+    val proximaSalidita: StateFlow<Evento?> = eventos
+        .map { lista ->
+            val hoy = LocalDate.now()
+            lista
+                .filter { it.estado != EstadoEvento.COMPLETADO && it.estado != EstadoEvento.CANCELADO }
+                .filter { !it.fechaFinLocal.isBefore(hoy) }
+                .minByOrNull { it.fechaInicio }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val saliditasFiltradas: StateFlow<List<Evento>> = combine(
+        eventos,
+        _filtroEventos,
+        _fechaSeleccionada
+    ) { lista, filtro, fecha ->
+        AlmanaqueHelper.filtrarEventosActivos(lista, filtro, fecha)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val celdasAlmanaque: StateFlow<List<CeldaAlmanaque>> = combine(
+        _mesSeleccionado,
+        eventos,
+        estadoSesion
+    ) { mes, lista, sesion ->
+        val fechaAniversario = (sesion as? EstadoSesionApp.ConPareja)?.pareja?.fechaAniversario
+        AlmanaqueHelper.construirGrillaMensual(
+            mes = mes,
+            eventosActivos = lista,
+            fechaAniversario = fechaAniversario
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val saliditasCompletadas: StateFlow<List<Evento>> = eventos
+        .map { lista ->
+            lista.filter { it.estado == EstadoEvento.COMPLETADO }
+                .sortedByDescending { it.fechaInicio }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val cantidadRecuerdos: StateFlow<Int> = saliditasCompletadas
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val totalFotosRecuerdos: StateFlow<Int> = saliditasCompletadas
+        .map { lista ->
+            lista.sumOf { ev ->
+                ev.fotosRecuerdo.size + if (!ev.portadaUrl.isNullOrBlank()) 1 else 0
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val recuerdosFiltrados: StateFlow<List<Evento>> = combine(
+        saliditasCompletadas,
+        _filtroCategoriaRecuerdos
+    ) { completados, categoria ->
+        if (categoria == null) {
+            completados
+        } else {
+            completados.filter { it.categoria == categoria }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun limpiarMensaje() {
         _feedback.update { it.copy(mensaje = null) }

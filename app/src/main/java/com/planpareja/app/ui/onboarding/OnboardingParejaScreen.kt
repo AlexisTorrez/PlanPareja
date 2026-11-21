@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,16 +66,8 @@ import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.PrevisualizacionPareja
 import com.planpareja.app.ui.components.PlanParejaLogo
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -92,6 +87,7 @@ fun OnboardingParejaScreen(
     onCerrarSesion: () -> Unit,
     onMensajeCopiado: (String) -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     var modoCrear by rememberSaveable { mutableStateOf(true) }
     var nombrePareja by rememberSaveable { mutableStateOf("$nombreUsuario & Mi Pareja") }
@@ -119,12 +115,12 @@ fun OnboardingParejaScreen(
                     Text(
                         text = prev.parejaNombre,
                         style = MaterialTheme.typography.titleLarge,
-                        color = VioletPrimary
+                        color = colors.accentAccessibleText
                     )
                     Text(
                         text = "Espacio creado por ${prev.creadorNombre}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
             },
@@ -134,7 +130,7 @@ fun OnboardingParejaScreen(
                         previsualizacionPendiente = null
                         onConfirmarUnirse(codigoInput)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
                     Text("Sí, unirme a mi pareja", color = SurfaceWhite, fontWeight = FontWeight.Bold)
                 }
@@ -163,7 +159,7 @@ fun OnboardingParejaScreen(
                         mostrarDatePicker = false
                     }
                 ) {
-                    Text("Confirmar", color = VioletPrimary)
+                    Text("Confirmar", color = colors.accentAccessibleText)
                 }
             },
             dismissButton = {
@@ -179,7 +175,8 @@ fun OnboardingParejaScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(colors.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
     ) {
@@ -189,12 +186,19 @@ fun OnboardingParejaScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PlanParejaLogo(size = 38.dp)
+                PlanParejaLogo(size = 40.dp)
                 Spacer(modifier = Modifier.width(10.dp))
-                Text("PlanPareja", style = MaterialTheme.typography.titleLarge)
+                Text("PlanPareja", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
             }
-            IconButton(onClick = onCerrarSesion) {
-                Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Cerrar sesión", tint = TextSecondary)
+            IconButton(
+                onClick = onCerrarSesion,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                    contentDescription = "Cerrar sesión",
+                    tint = colors.textSecondary
+                )
             }
         }
 
@@ -219,17 +223,20 @@ fun OnboardingParejaScreen(
 
         Text(
             text = "BIENVENIDA/O, ${nombreUsuario.uppercase()}",
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.accentAccessibleText
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Conectá tu espacio en pareja",
-            style = MaterialTheme.typography.headlineLarge
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.textPrimary
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Creá el espacio de ustedes para generar un código de invitación o ingresá el código que te pasó tu pareja.",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary
         )
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -239,7 +246,7 @@ fun OnboardingParejaScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
-                .background(LavenderHero)
+                .background(colors.heroContainer)
                 .padding(4.dp)
         ) {
             PillTab(
@@ -258,53 +265,71 @@ fun OnboardingParejaScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        val campoColores = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.softContainer,
+            unfocusedContainerColor = colors.softContainer,
+            focusedBorderColor = colors.accent,
+            unfocusedBorderColor = colors.border,
+            focusedLabelColor = colors.accentAccessibleText,
+            unfocusedLabelColor = colors.textSecondary,
+            focusedTextColor = colors.textPrimary,
+            unfocusedTextColor = colors.textPrimary
+        )
+
         if (modoCrear) {
+            val nombreInvalido = nombrePareja.isBlank()
             Card(
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                border = BorderStroke(1.dp, LavenderBorder),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Nombre de la pareja", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = nombrePareja,
                         onValueChange = { nombrePareja = it },
+                        label = { Text("Nombre de la pareja") },
                         placeholder = { Text("Ej: Sofía & Mateo") },
+                        isError = nombreInvalido,
+                        supportingText = if (nombreInvalido) {
+                            { Text("Ingresá un nombre para su espacio", color = colors.danger) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = LavenderSoft,
-                            unfocusedContainerColor = LavenderSoft,
-                            focusedBorderColor = VioletPrimary,
-                            unfocusedBorderColor = LavenderBorder
-                        ),
+                        colors = campoColores,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    Text("¿Cuándo empezaron a salir?", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "¿Cuándo empezaron a salir?",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(LavenderSoft)
+                            .background(colors.softContainer)
                             .clickable { mostrarDatePicker = true }
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CalendarMonth,
                             contentDescription = null,
-                            tint = VioletPrimary
+                            tint = colors.accentAccessibleText
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = fechaInicio.format(formatoFecha),
-                            style = MaterialTheme.typography.bodyLarge
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textPrimary
                         )
                     }
 
@@ -312,18 +337,27 @@ fun OnboardingParejaScreen(
 
                     Button(
                         onClick = { onCrearPareja(nombrePareja, fechaInicio) },
-                        enabled = !cargando && nombrePareja.isNotBlank(),
+                        enabled = !cargando && !nombreInvalido,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                     ) {
-                        Icon(Icons.Outlined.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                        if (cargando) {
+                            CircularProgressIndicator(
+                                color = SurfaceWhite,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(Icons.Outlined.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (cargando) "Creando..." else "Crear y generar código",
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleSmall,
+                            color = SurfaceWhite
                         )
                     }
                 }
@@ -331,16 +365,21 @@ fun OnboardingParejaScreen(
         } else {
             Card(
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                border = BorderStroke(1.dp, LavenderBorder),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Código de invitación", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Código de invitación",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Ingresá el código de 8 caracteres que aparece en el teléfono de tu pareja.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
@@ -348,18 +387,14 @@ fun OnboardingParejaScreen(
                         onValueChange = { nuevo ->
                             codigoInput = nuevo.uppercase().filter { it.isLetterOrDigit() }.take(8)
                         },
+                        label = { Text("Código de invitación") },
                         placeholder = { Text("EJ: X9K2M7Q4") },
                         leadingIcon = {
-                            Icon(Icons.Outlined.Key, contentDescription = null, tint = VioletPrimary)
+                            Icon(Icons.Outlined.Key, contentDescription = null, tint = colors.accentAccessibleText)
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = LavenderSoft,
-                            unfocusedContainerColor = LavenderSoft,
-                            focusedBorderColor = VioletPrimary,
-                            unfocusedBorderColor = LavenderBorder
-                        ),
+                        colors = campoColores,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -373,15 +408,23 @@ fun OnboardingParejaScreen(
                         },
                         enabled = !cargando && codigoInput.length >= 6,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = PlumDark),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                     ) {
+                        if (cargando) {
+                            CircularProgressIndicator(
+                                color = colors.onPlumText,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         Text(
                             text = if (cargando) "Verificando..." else "Verificar y unirme",
-                            color = SurfaceWhite,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.onPlumText
                         )
                     }
                 }
@@ -397,19 +440,20 @@ private fun PillTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = PlanParejaTheme.colors
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = 46.dp)
             .clip(CircleShape)
-            .background(if (activo) PlumDark else LavenderHero)
+            .background(if (activo) colors.plumCard else colors.heroContainer)
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = texto,
-            color = if (activo) SurfaceWhite else TextSecondary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp
+            style = MaterialTheme.typography.titleSmall,
+            color = if (activo) colors.onPlumText else colors.textSecondary
         )
     }
 }
@@ -422,26 +466,33 @@ private fun TarjetaCodigoCreado(
     onCompartir: () -> Unit,
     onContinuar: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     Card(
         shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(containerColor = LavenderHero),
+        colors = CardDefaults.cardColors(containerColor = colors.heroContainer),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("¡ESPACIO CREADO!", style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = "¡ESPACIO CREADO!",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.accentAccessibleText
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = nombrePareja,
                 style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Compartile este código efímero a tu pareja para que se una. También podés continuar ahora e ir cargando planes.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
 
@@ -449,7 +500,7 @@ private fun TarjetaCodigoCreado(
 
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -460,15 +511,14 @@ private fun TarjetaCodigoCreado(
                 ) {
                     Text(
                         text = codigo,
-                        fontSize = 32.sp,
-                        letterSpacing = 4.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
+                        style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 4.sp),
+                        color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Válido por 48 horas · Un solo uso",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -482,27 +532,30 @@ private fun TarjetaCodigoCreado(
                 OutlinedButton(
                     onClick = onCopiar,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, LavenderBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, colors.border),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Copiar", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Copiar", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                 }
                 Button(
                     onClick = onCompartir,
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = LavenderPill, contentColor = VioletPrimary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.pillContainer,
+                        contentColor = colors.accentAccessibleText
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
                 ) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Compartir", fontWeight = FontWeight.Bold)
+                    Text("Compartir", style = MaterialTheme.typography.titleSmall)
                 }
             }
 
@@ -511,14 +564,13 @@ private fun TarjetaCodigoCreado(
             Button(
                 onClick = onContinuar,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
             ) {
-                Text("Continuar a la zona principal", fontWeight = FontWeight.Bold, color = SurfaceWhite)
+                Text("Continuar a la zona principal", style = MaterialTheme.typography.titleSmall, color = SurfaceWhite)
             }
         }
     }
 }
-

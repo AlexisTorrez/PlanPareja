@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,25 +57,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.planpareja.app.core.util.ImageCompressor
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.CompletarEventoInput
 import com.planpareja.app.domain.model.Evento
-import com.planpareja.app.ui.theme.BlushPinkBorder
-import com.planpareja.app.ui.theme.BlushPinkCard
-import com.planpareja.app.ui.theme.GoldStar
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.VioletPrimary
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -86,6 +79,7 @@ fun MarkCompletedSheet(
     onDismiss: () -> Unit,
     onGuardarRecuerdo: (CompletarEventoInput) -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var estrellas by remember { mutableIntStateOf(evento.puntuacion ?: 5) }
@@ -111,7 +105,7 @@ fun MarkCompletedSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceWhite,
+        containerColor = colors.surface,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(
@@ -121,10 +115,10 @@ fun MarkCompletedSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 8.dp)
         ) {
-            // Cabecera lavanda estilo PlanParejaMarkasCompleted.png
+            // Cabecera lavanda
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = LavenderHero,
+                color = colors.heroContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -137,7 +131,7 @@ fun MarkCompletedSheet(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(VioletPrimary),
+                            .background(colors.accent),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -148,32 +142,47 @@ fun MarkCompletedSheet(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("¿Qué tal estuvo?", style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            text = "¿Qué tal estuvo?",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.textPrimary
+                        )
                         Text(
                             text = "${evento.titulo} · ${evento.fechaInicio.format(fmt).replace(".", "")}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = VioletPrimary
+                            color = colors.accentAccessibleText
                         )
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Cerrar")
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Cerrar",
+                            tint = colors.textPrimary
+                        )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            Text("Fotos de la salida (opcional)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Fotos de la salida (opcional)",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
             Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                urisFotos.forEach { uri ->
+                urisFotos.forEachIndexed { idx, uri ->
                     AsyncImage(
                         model = uri,
-                        contentDescription = null,
+                        contentDescription = "Foto seleccionada ${idx + 1}",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(88.dp)
@@ -183,10 +192,11 @@ fun MarkCompletedSheet(
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = LavenderSoft,
-                    border = BorderStroke(1.5.dp, LavenderBorder),
+                    color = colors.softContainer,
+                    border = BorderStroke(1.5.dp, colors.border),
                     modifier = Modifier
                         .size(88.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable {
                             multiPicker.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -198,39 +208,55 @@ fun MarkCompletedSheet(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, tint = VioletPrimary)
-                        Text("Sumar", color = VioletPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accentAccessibleText)
+                        Text(
+                            text = "Sumar",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accentAccessibleText
+                        )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Calificación de estrellas en tarjeta rosa pálido
+            // Calificación de estrellas con objetivos táctiles >= 44dp
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = BlushPinkCard,
-                border = BorderStroke(1.dp, BlushPinkBorder),
+                color = colors.blushCard,
+                border = BorderStroke(1.dp, colors.blushBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Text("Calificar la salidita", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Calificar la salidita",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         (1..5).forEach { valor ->
-                            Icon(
-                                imageVector = if (valor <= estrellas) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                                contentDescription = "$valor estrellas",
-                                tint = GoldStar,
+                            IconButton(
+                                onClick = { estrellas = valor },
                                 modifier = Modifier
-                                    .size(28.dp)
-                                    .clickable { estrellas = valor }
-                            )
+                                    .size(44.dp)
+                                    .semantics { selected = valor <= estrellas }
+                            ) {
+                                Icon(
+                                    imageVector = if (valor <= estrellas) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                    contentDescription = "$valor de 5 estrellas",
+                                    tint = colors.goldStar,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -238,26 +264,29 @@ fun MarkCompletedSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Text("Escribí un recuerdo", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = nota,
                 onValueChange = { nota = it },
+                label = { Text("Escribí un recuerdo") },
                 placeholder = { Text("¿Qué fue lo más lindo o gracioso que pasó en esta salidita?") },
                 minLines = 3,
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = LavenderSoft,
-                    unfocusedContainerColor = LavenderSoft,
-                    focusedBorderColor = VioletPrimary,
-                    unfocusedBorderColor = LavenderBorder
+                    focusedContainerColor = colors.softContainer,
+                    unfocusedContainerColor = colors.softContainer,
+                    focusedBorderColor = colors.accent,
+                    unfocusedBorderColor = colors.border,
+                    focusedLabelColor = colors.accentAccessibleText,
+                    unfocusedLabelColor = colors.textSecondary,
+                    focusedTextColor = colors.textPrimary,
+                    unfocusedTextColor = colors.textPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Etiquetas de categoría estilo Banani
+            // Etiquetas de categoría
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -266,16 +295,22 @@ fun MarkCompletedSheet(
                     val seleccionada = cat == categoria
                     Surface(
                         shape = CircleShape,
-                        color = if (seleccionada) PlumDark else LavenderPill,
-                        modifier = Modifier.clickable { categoria = cat }
+                        color = if (seleccionada) colors.plumCard else colors.pillContainer,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(CircleShape)
+                            .clickable { categoria = cat }
                     ) {
-                        Text(
-                            text = "#${cat.etiqueta.lowercase()}",
-                            color = if (seleccionada) SurfaceWhite else VioletPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "#${cat.etiqueta.lowercase()}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (seleccionada) colors.onPlumText else colors.accentAccessibleText
+                            )
+                        }
                     }
                 }
             }
@@ -296,18 +331,25 @@ fun MarkCompletedSheet(
                 },
                 enabled = !guardando,
                 shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PlumDark),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                Icon(Icons.Outlined.Book, contentDescription = null, tint = SurfaceWhite)
+                if (guardando) {
+                    CircularProgressIndicator(
+                        color = colors.onPlumText,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Icon(Icons.Outlined.Book, contentDescription = null, tint = colors.onPlumText)
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (guardando) "Guardando..." else "Guardar en Recuerdos",
-                    color = SurfaceWhite,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onPlumText
                 )
             }
 
@@ -315,4 +357,3 @@ fun MarkCompletedSheet(
         }
     }
 }
-

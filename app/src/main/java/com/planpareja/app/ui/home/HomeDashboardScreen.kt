@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
@@ -28,41 +27,29 @@ import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Diamond
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.planpareja.app.core.util.AniversarioCalculator
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.EstadoEvento
@@ -71,55 +58,32 @@ import com.planpareja.app.domain.model.ParejaInfo
 import com.planpareja.app.ui.components.ParejaAvataresSuperpuestos
 import com.planpareja.app.ui.components.PlanParejaLogo
 import com.planpareja.app.ui.components.PortadaEventoMinimalista
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.BlushPinkBorder
-import com.planpareja.app.ui.theme.BlushPinkCard
-import com.planpareja.app.ui.theme.BlushPinkCircle
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
-import com.planpareja.app.ui.theme.PlumSurfaceVariant
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 fun HomeDashboardScreen(
     pareja: ParejaInfo,
-    usuarioActualId: String,
-    eventos: List<Evento>,
+    proximaCita: Evento?,
     esModoDemo: Boolean,
     onIrAEventos: () -> Unit,
     onIrARecuerdos: () -> Unit,
-    onIrAPerfil: () -> Unit,
     onCrearNuevaCita: () -> Unit,
     onCompletarProximaCita: (Evento) -> Unit,
     onRegenerarCodigo: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val fechaBase = pareja.fechaAniversario ?: LocalDate.now()
     val resumen = remember(fechaBase) { AniversarioCalculator.calcular(fechaBase) }
 
-    val proximaCita = remember(eventos) {
-        val hoy = LocalDate.now()
-        eventos
-            .filter { it.estado != EstadoEvento.COMPLETADO && it.estado != EstadoEvento.CANCELADO }
-            .filter { !it.fechaFinLocal.isBefore(hoy) }
-            .minByOrNull { it.fechaInicio }
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight),
+            .background(colors.background),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
@@ -131,41 +95,46 @@ fun HomeDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PlanParejaLogo(size = 42.dp)
+                    PlanParejaLogo(size = 44.dp)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
                             text = "PlanPareja",
-                            style = MaterialTheme.typography.headlineMedium
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.textPrimary
                         )
                         if (esModoDemo) {
                             Text(
                                 text = "Modo Vista Demo",
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accentAccessibleText
                             )
                         }
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!pareja.estaCompleta) {
-                        Surface(
-                            shape = CircleShape,
-                            color = LavenderSoft,
-                            border = BorderStroke(1.dp, LavenderBorder)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    val codigo = pareja.invitacionActiva?.codigo
-                                    if (codigo != null) {
-                                        IntentUtils.compartirCodigoPareja(context, codigo, pareja.nombre)
-                                    } else {
-                                        onRegenerarCodigo()
-                                    }
+                if (!pareja.estaCompleta) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.softContainer,
+                        border = BorderStroke(1.dp, colors.border)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val codigo = pareja.invitacionActiva?.codigo
+                                if (codigo != null) {
+                                    IntentUtils.compartirCodigoPareja(context, codigo, pareja.nombre)
+                                } else {
+                                    onRegenerarCodigo()
                                 }
-                            ) {
-                                Icon(Icons.Outlined.Key, contentDescription = "Código de pareja", tint = VioletPrimary)
-                            }
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Key,
+                                contentDescription = "Compartir código de pareja",
+                                tint = colors.accentAccessibleText
+                            )
                         }
                     }
                 }
@@ -176,7 +145,7 @@ fun HomeDashboardScreen(
         item {
             Card(
                 shape = RoundedCornerShape(30.dp),
-                colors = CardDefaults.cardColors(containerColor = LavenderHero),
+                colors = CardDefaults.cardColors(containerColor = colors.heroContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
@@ -192,12 +161,14 @@ fun HomeDashboardScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "NUESTRA HISTORIA",
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accentAccessibleText
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = pareja.nombre,
                                 style = MaterialTheme.typography.headlineMedium,
+                                color = colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -206,10 +177,10 @@ fun HomeDashboardScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Sub-card blanca interna: Total Days Together
+                    // Sub-card interna: Total Days Together
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -224,25 +195,28 @@ fun HomeDashboardScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.AutoAwesome,
                                         contentDescription = null,
-                                        tint = TextSecondary,
+                                        tint = colors.textSecondary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Días totales juntos",
                                         style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textSecondary,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = resumen.totalDiasJuntos.toString(),
-                                    style = MaterialTheme.typography.displayLarge
+                                    style = MaterialTheme.typography.displayLarge,
+                                    color = colors.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "${resumen.desdeTexto} · ${resumen.desgloseTiempoTexto}",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary
                                 )
                             }
 
@@ -250,22 +224,21 @@ fun HomeDashboardScreen(
                                 modifier = Modifier
                                     .size(82.dp)
                                     .clip(CircleShape)
-                                    .background(LavenderHero),
+                                    .background(colors.heroContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
                                         imageVector = Icons.Outlined.FavoriteBorder,
                                         contentDescription = null,
-                                        tint = TextPrimary,
+                                        tint = colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = resumen.anosDecimalesTexto,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = TextPrimary
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textPrimary
                                     )
                                 }
                             }
@@ -277,7 +250,7 @@ fun HomeDashboardScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = LavenderPill,
+                            color = colors.pillContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -292,11 +265,12 @@ fun HomeDashboardScreen(
                                     Text(
                                         text = if (codigo != null) "Código para tu pareja: $codigo" else "Esperando a tu pareja",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary
+                                        color = colors.textPrimary
                                     )
                                     Text(
                                         text = "Compartíselo para que se una a su espacio",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textSecondary
                                     )
                                 }
                                 TextButton(
@@ -308,9 +282,18 @@ fun HomeDashboardScreen(
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(if (codigo != null) "Enviar" else "Generar", color = VioletPrimary)
+                                    Icon(
+                                        imageVector = Icons.Outlined.Share,
+                                        contentDescription = null,
+                                        tint = colors.accentAccessibleText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (codigo != null) "Enviar" else "Generar",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.accentAccessibleText
+                                    )
                                 }
                             }
                         }
@@ -319,7 +302,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // 3. Dos tarjetas lado a lado: Mesaniversario (PlumDark) y Aniversario (BlushPink)
+        // 3. Dos tarjetas lado a lado: Mesaniversario y Aniversario
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -328,7 +311,7 @@ fun HomeDashboardScreen(
                 // Mesaniversario
                 Card(
                     shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = PlumDark),
+                    colors = CardDefaults.cardColors(containerColor = colors.plumCard),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -337,24 +320,23 @@ fun HomeDashboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(PlumSurfaceVariant),
+                                .background(colors.plumCardVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Bedtime,
                                 contentDescription = null,
-                                tint = SurfaceWhite,
+                                tint = colors.onPlumText,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
                         Text(
                             text = resumen.diasParaMesaniversario.toString(),
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SurfaceWhite
+                            style = MaterialTheme.typography.displayMedium,
+                            color = colors.onPlumText
                         )
 
                         Text(
@@ -363,13 +345,14 @@ fun HomeDashboardScreen(
                             } else {
                                 "días para Mesaniversario #${resumen.numeroMesaniversario}"
                             },
-                            style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFFD3CAE8)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onPlumMutedText,
                             minLines = 2
                         )
 
                         Surface(
                             shape = CircleShape,
-                            color = PlumSurfaceVariant
+                            color = colors.plumCardVariant
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -378,15 +361,14 @@ fun HomeDashboardScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Cake,
                                     contentDescription = null,
-                                    tint = SurfaceWhite,
+                                    tint = colors.onPlumText,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = resumen.fechaProximoMesaniversarioTexto,
-                                    color = SurfaceWhite,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onPlumText
                                 )
                             }
                         }
@@ -396,8 +378,8 @@ fun HomeDashboardScreen(
                 // Aniversario
                 Card(
                     shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = BlushPinkCard),
-                    border = BorderStroke(1.dp, BlushPinkBorder),
+                    colors = CardDefaults.cardColors(containerColor = colors.blushCard),
+                    border = BorderStroke(1.dp, colors.blushBorder),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -406,24 +388,23 @@ fun HomeDashboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(BlushPinkCircle),
+                                .background(colors.blushCircle),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Diamond,
                                 contentDescription = null,
-                                tint = PlumDark,
+                                tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
                         Text(
                             text = resumen.diasParaAniversario.toString(),
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PlumDark
+                            style = MaterialTheme.typography.displayMedium,
+                            color = colors.textPrimary
                         )
 
                         Text(
@@ -432,13 +413,14 @@ fun HomeDashboardScreen(
                             } else {
                                 "días para ${resumen.numeroAniversario}° Aniversario"
                             },
-                            style = MaterialTheme.typography.bodyMedium.copy(color = VioletPrimary),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.accentAccessibleText,
                             minLines = 2
                         )
 
                         Surface(
                             shape = CircleShape,
-                            color = SurfaceWhite
+                            color = colors.surface
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -447,15 +429,14 @@ fun HomeDashboardScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Celebration,
                                     contentDescription = null,
-                                    tint = PlumDark,
+                                    tint = colors.textPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = resumen.fechaProximoAniversarioTexto,
-                                    color = PlumDark,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.textPrimary
                                 )
                             }
                         }
@@ -464,7 +445,7 @@ fun HomeDashboardScreen(
             }
         }
 
-        // 4. Sección "Próxima cita" + "Ver todas"
+        // 4. Sección "Próxima salidita" + "Ver todas"
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -473,16 +454,19 @@ fun HomeDashboardScreen(
             ) {
                 Text(
                     text = "Próxima salidita",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary
                 )
-                Text(
-                    text = "Ver todas",
-                    style = MaterialTheme.typography.titleMedium.copy(color = VioletPrimary),
-                    modifier = Modifier.clickable(onClick = onIrAEventos)
-                )
+                TextButton(onClick = onIrAEventos) {
+                    Text(
+                        text = "Ver todas",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.accentAccessibleText
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (proximaCita != null) {
                 ProximaCitaCard(
@@ -492,8 +476,8 @@ fun HomeDashboardScreen(
             } else {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = LavenderSoft),
-                    border = BorderStroke(1.dp, LavenderBorder),
+                    colors = CardDefaults.cardColors(containerColor = colors.softContainer),
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(onClick = onCrearNuevaCita)
@@ -506,22 +490,34 @@ fun HomeDashboardScreen(
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(LavenderPill),
+                                .background(colors.pillContainer),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = VioletPrimary)
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarMonth,
+                                contentDescription = null,
+                                tint = colors.accentAccessibleText
+                            )
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Todavía no hay saliditas agendadas", style = MaterialTheme.typography.titleMedium)
-                            Text("Tocá para guardar el próximo plan juntos", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Todavía no hay saliditas agendadas",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Tocá para guardar el próximo plan juntos",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 }
             }
         }
 
-        // 5. Dos botones inferiores rápidos: "+ Nueva salidita" y "Subir recuerdo"
+        // 5. Dos botones inferiores rápidos: "+ Nueva salidita" y "Recuerdo"
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -531,7 +527,7 @@ fun HomeDashboardScreen(
                     onClick = onCrearNuevaCita,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VioletPrimary,
+                        containerColor = colors.accent,
                         contentColor = SurfaceWhite
                     ),
                     modifier = Modifier
@@ -540,7 +536,7 @@ fun HomeDashboardScreen(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nueva salidita", fontWeight = FontWeight.Bold)
+                    Text("Nueva salidita", style = MaterialTheme.typography.titleSmall, color = SurfaceWhite)
                 }
 
                 Button(
@@ -553,8 +549,8 @@ fun HomeDashboardScreen(
                     },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = LavenderPill,
-                        contentColor = VioletPrimary
+                        containerColor = colors.pillContainer,
+                        contentColor = colors.accentAccessibleText
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -562,7 +558,11 @@ fun HomeDashboardScreen(
                 ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Recuerdo", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Recuerdo",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.accentAccessibleText
+                    )
                 }
             }
         }
@@ -574,14 +574,15 @@ private fun ProximaCitaCard(
     evento: Evento,
     onClick: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val formato = remember {
         DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", Locale.forLanguageTag("es-AR"))
     }
 
     Card(
         shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = LavenderSoft),
-        border = BorderStroke(1.dp, LavenderBorder),
+        colors = CardDefaults.cardColors(containerColor = colors.softContainer),
+        border = BorderStroke(1.dp, colors.border),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -605,29 +606,27 @@ private fun ProximaCitaCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (evento.estado == EstadoEvento.CONFIRMADO) VioletPrimary else SurfaceWhite
+                        color = if (evento.estado == EstadoEvento.CONFIRMADO) colors.accent else colors.surface
                     ) {
                         Text(
                             text = evento.estado.etiqueta,
-                            color = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else VioletPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else colors.accentAccessibleText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                     if (evento.esGratis) {
-                        Surface(shape = CircleShape, color = LavenderPill) {
+                        Surface(shape = CircleShape, color = colors.pillContainer) {
                             Text(
                                 text = "Free",
-                                color = VioletPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accentAccessibleText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -638,6 +637,7 @@ private fun ProximaCitaCard(
                 Text(
                     text = evento.titulo,
                     style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -646,7 +646,8 @@ private fun ProximaCitaCard(
 
                 Text(
                     text = evento.fechaInicio.format(formato).replace(".", "").replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
                 )
             }
 
@@ -654,19 +655,18 @@ private fun ProximaCitaCard(
 
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(PlumDark),
+                    .background(colors.plumCard),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = "Ver detalle",
-                    tint = SurfaceWhite,
+                    contentDescription = "Ver saliditas",
+                    tint = colors.onPlumText,
                     modifier = Modifier.size(18.dp)
                 )
             }
         }
     }
 }
-

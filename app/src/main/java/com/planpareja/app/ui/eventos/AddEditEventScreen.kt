@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,12 +42,14 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -69,36 +72,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.planpareja.app.core.util.ImageCompressor
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.NuevoEventoInput
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
-import com.planpareja.app.ui.theme.WarmCreamBadge
-import com.planpareja.app.ui.theme.WarmCreamBorder
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -118,6 +113,7 @@ fun AddEditEventScreen(
     onGuardar: (NuevoEventoInput) -> Unit,
     onEliminar: ((String) -> Unit)? = null
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val localeEs = remember { Locale.forLanguageTag("es-AR") }
@@ -125,6 +121,9 @@ fun AddEditEventScreen(
 
     var mostrarDialogoEliminar by rememberSaveable { mutableStateOf(false) }
     var titulo by rememberSaveable { mutableStateOf(eventoInicial?.titulo.orEmpty()) }
+    var tituloTocado by rememberSaveable { mutableStateOf(false) }
+    var intentoGuardar by rememberSaveable { mutableStateOf(false) }
+
     var descripcion by rememberSaveable { mutableStateOf(eventoInicial?.descripcion.orEmpty()) }
     var ubicacion by rememberSaveable { mutableStateOf(eventoInicial?.ubicacionTexto.orEmpty()) }
     var linkPost by rememberSaveable { mutableStateOf(eventoInicial?.linkPost.orEmpty()) }
@@ -197,7 +196,11 @@ fun AddEditEventScreen(
                         mostrarSelectorFechas = false
                     }
                 ) {
-                    Text("Aplicar fechas", color = VioletPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Aplicar fechas",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.accentAccessibleText
+                    )
                 }
             },
             dismissButton = {
@@ -248,7 +251,11 @@ fun AddEditEventScreen(
                         mostrarHoraFin = true
                     }
                 ) {
-                    Text("Siguiente (Fin)", color = VioletPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Siguiente (Fin)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.accentAccessibleText
+                    )
                 }
             },
             dismissButton = {
@@ -271,7 +278,11 @@ fun AddEditEventScreen(
                         mostrarHoraFin = false
                     }
                 ) {
-                    Text("Confirmar", color = VioletPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Confirmar",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.accentAccessibleText
+                    )
                 }
             },
             dismissButton = {
@@ -281,24 +292,31 @@ fun AddEditEventScreen(
     }
 
     val campoColores = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = LavenderSoft,
-        unfocusedContainerColor = LavenderSoft,
-        focusedBorderColor = VioletPrimary,
-        unfocusedBorderColor = LavenderBorder
+        focusedContainerColor = colors.softContainer,
+        unfocusedContainerColor = colors.softContainer,
+        errorContainerColor = colors.softContainer,
+        focusedBorderColor = colors.accent,
+        unfocusedBorderColor = colors.border,
+        errorBorderColor = colors.danger,
+        focusedLabelColor = colors.accentAccessibleText,
+        unfocusedLabelColor = colors.textSecondary,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary
     )
 
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val tituloInvalido = (intentoGuardar || tituloTocado) && titulo.isBlank()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(colors.background)
             .imePadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        // 1. Top bar estilo PlanParejaAddNewEvent.png
+        // 1. Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -310,25 +328,32 @@ fun AddEditEventScreen(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = LavenderSoft,
-                    border = BorderStroke(1.dp, LavenderBorder),
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clickable(onClick = onVolver)
+                    color = colors.softContainer,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = TextPrimary)
+                    IconButton(
+                        onClick = onVolver,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = colors.textPrimary
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (eventoInicial == null) "Planear nueva salidita" else "Editar salidita",
-                        style = MaterialTheme.typography.headlineMedium
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.textPrimary
                     )
                     Text(
                         text = "Guardalo como propuesta o confirmado",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -339,14 +364,13 @@ fun AddEditEventScreen(
 
             Surface(
                 shape = CircleShape,
-                color = if (confirmarDirecto) LavenderPill else WarmCreamBadge,
-                border = BorderStroke(1.dp, if (confirmarDirecto) LavenderBorder else WarmCreamBorder)
+                color = if (confirmarDirecto) colors.pillContainer else colors.warmBadge,
+                border = BorderStroke(1.dp, if (confirmarDirecto) colors.border else colors.warmBorder)
             ) {
                 Text(
                     text = if (confirmarDirecto) "Confirmado" else "Propuesta",
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -356,13 +380,13 @@ fun AddEditEventScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // 2. Caja punteada de foto de portada (opcional; si no hay foto usa logo minimalista)
+        // 2. Caja punteada de foto de portada
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(176.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(LavenderSoft)
+                .background(colors.softContainer)
                 .clickable {
                     photoPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -380,23 +404,22 @@ fun AddEditEventScreen(
                 )
                 Surface(
                     shape = CircleShape,
-                    color = SurfaceWhite.copy(alpha = 0.92f),
+                    color = colors.surface.copy(alpha = 0.92f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 12.dp)
                 ) {
                     Text(
                         text = "Cambiar imagen",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textPrimary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             } else {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawRoundRect(
-                        color = LavenderBorder,
+                        color = colors.border,
                         cornerRadius = CornerRadius(24.dp.toPx(), 24.dp.toPx()),
                         style = Stroke(
                             width = 2.dp.toPx(),
@@ -409,33 +432,37 @@ fun AddEditEventScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .background(LavenderPill),
+                            .background(colors.pillContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.AddPhotoAlternate,
                             contentDescription = null,
-                            tint = VioletPrimary,
+                            tint = colors.accentAccessibleText,
                             modifier = Modifier.size(26.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Agregar foto de portada", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Agregar foto de portada",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
                     Text(
                         text = "Opcional · Si lo dejás vacío usa portada minimalista",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
                         shape = CircleShape,
-                        color = SurfaceWhite,
-                        border = BorderStroke(1.dp, LavenderBorder)
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border)
                     ) {
                         Text(
                             text = "Subir imagen",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = TextPrimary,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textPrimary,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                         )
                     }
@@ -445,19 +472,38 @@ fun AddEditEventScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 3. Título y Categoría
-        Text("Título de la salidita", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(6.dp))
+        // 3. Título y Categoría (con etiqueta vinculada y validación inline)
         OutlinedTextField(
             value = titulo,
             onValueChange = { titulo = it },
+            label = { Text("Título de la salidita *") },
             placeholder = { Text("Ej: Inauguración Paseo Costero San Isidro") },
-            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = TextSecondary) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = if (tituloInvalido) colors.danger else colors.textSecondary
+                )
+            },
+            isError = tituloInvalido,
+            supportingText = if (tituloInvalido) {
+                { Text("Ingresá un título para guardar tu salidita", color = colors.danger) }
+            } else {
+                null
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             shape = RoundedCornerShape(16.dp),
             colors = campoColores,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    if (!state.isFocused && titulo.isNotEmpty()) {
+                        tituloTocado = true
+                    } else if (!state.isFocused && tituloTocado && titulo.isBlank()) {
+                        intentoGuardar = true
+                    }
+                }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -476,10 +522,10 @@ fun AddEditEventScreen(
                     label = { Text(cat.etiqueta, fontWeight = FontWeight.SemiBold) },
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PlumDark,
-                        selectedLabelColor = SurfaceWhite,
-                        containerColor = LavenderSoft,
-                        labelColor = TextPrimary
+                        selectedContainerColor = colors.plumCard,
+                        selectedLabelColor = colors.onPlumText,
+                        containerColor = colors.softContainer,
+                        labelColor = colors.textPrimary
                     )
                 )
             }
@@ -493,50 +539,52 @@ fun AddEditEventScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(modifier = Modifier.weight(1.1f)) {
-                Text("Fechas", style = MaterialTheme.typography.titleMedium)
+                Text("Fechas", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = LavenderSoft,
-                    border = BorderStroke(1.dp, LavenderBorder),
+                    color = colors.softContainer,
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { mostrarSelectorFechas = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = VioletPrimary)
+                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.accentAccessibleText)
                         Spacer(modifier = Modifier.width(8.dp))
                         val textoFechas = if (fechaInicioLocal == fechaFinLocal) {
                             fechaInicioLocal.format(fmtFechaCorta).replace(".", "")
                         } else {
                             "${fechaInicioLocal.format(fmtFechaCorta).replace(".", "")} – ${fechaFinLocal.format(fmtFechaCorta).replace(".", "")}"
                         }
-                        Text(textoFechas, style = MaterialTheme.typography.bodyLarge, fontSize = 14.sp)
+                        Text(textoFechas, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     }
                 }
             }
 
             Column(modifier = Modifier.weight(0.9f)) {
-                Text("Horario", style = MaterialTheme.typography.titleMedium)
+                Text("Horario", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = LavenderSoft,
-                    border = BorderStroke(1.dp, LavenderBorder),
+                    color = colors.softContainer,
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable { mostrarHoraInicio = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = VioletPrimary)
+                        Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = colors.accentAccessibleText)
                         Spacer(modifier = Modifier.width(8.dp))
                         val hTxt = String.format(
                             Locale.US,
@@ -546,7 +594,7 @@ fun AddEditEventScreen(
                             horaFinH,
                             horaFinM
                         )
-                        Text(hTxt, style = MaterialTheme.typography.bodyLarge, fontSize = 13.sp)
+                        Text(hTxt, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     }
                 }
             }
@@ -555,13 +603,12 @@ fun AddEditEventScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // 5. Ubicación
-        Text("Ubicación", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = ubicacion,
             onValueChange = { ubicacion = it },
+            label = { Text("Ubicación") },
             placeholder = { Text("Ej: Sebastián Elcano 1600, Martínez") },
-            leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = VioletPrimary) },
+            leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = colors.accentAccessibleText) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             shape = RoundedCornerShape(16.dp),
@@ -572,11 +619,10 @@ fun AddEditEventScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // 6. Descripción
-        Text("Descripción", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(6.dp))
         OutlinedTextField(
             value = descripcion,
             onValueChange = { descripcion = it },
+            label = { Text("Descripción") },
             placeholder = { Text("Recital en vivo, DJ, gastronomía, stands...") },
             minLines = 3,
             shape = RoundedCornerShape(16.dp),
@@ -586,56 +632,66 @@ fun AddEditEventScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 7. Link al post + Costo por persona (Free / Monto)
+        // 7. Link al post + Costo por persona
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Link al post", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = linkPost,
-                    onValueChange = { linkPost = it },
-                    placeholder = { Text("Pegar URL") },
-                    leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null, tint = TextSecondary) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = campoColores,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            OutlinedTextField(
+                value = linkPost,
+                onValueChange = { linkPost = it },
+                label = { Text("Link al post") },
+                placeholder = { Text("Pegar URL") },
+                leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null, tint = colors.textSecondary) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Next
+                ),
+                shape = RoundedCornerShape(16.dp),
+                colors = campoColores,
+                modifier = Modifier.weight(1f)
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    Text("Costo c/u", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = if (esGratis) "✓ Free" else "Usar Free",
-                        color = VioletPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.clickable {
-                            esGratis = !esGratis
-                            if (esGratis) costoTexto = ""
+                    Surface(
+                        shape = CircleShape,
+                        color = if (esGratis) colors.pillContainer else colors.softContainer,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 36.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                esGratis = !esGratis
+                                if (esGratis) costoTexto = ""
+                            }
+                            .semantics { contentDescription = "Alternar plan gratis" }
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (esGratis) "✓ Free" else "Usar Free",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accentAccessibleText
+                            )
                         }
-                    )
+                    }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = if (esGratis) "Free" else costoTexto,
                     onValueChange = { txt ->
                         esGratis = false
                         costoTexto = txt.filter { it.isDigit() || it == '.' }
                     },
-                    leadingIcon = { Icon(Icons.Outlined.Payments, contentDescription = null, tint = TextSecondary) },
+                    label = { Text("Costo c/u") },
+                    leadingIcon = { Icon(Icons.Outlined.Payments, contentDescription = null, tint = colors.textSecondary) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done
@@ -651,10 +707,10 @@ fun AddEditEventScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // 8. Tarjeta "Propuesto por..." con Switch (igual a PlanParejaAddNewEvent.png)
+        // 8. Tarjeta "Propuesto por..." con Switch
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = LavenderHero,
+            color = colors.heroContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -665,13 +721,14 @@ fun AddEditEventScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(VioletPrimary),
+                        .background(colors.accent),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = nombreUsuarioActual.firstOrNull()?.uppercase() ?: "♥",
+                        style = MaterialTheme.typography.titleMedium,
                         color = SurfaceWhite,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -680,11 +737,13 @@ fun AddEditEventScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Propuesto por $nombreUsuarioActual",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
                     )
                     Text(
                         text = if (confirmarDirecto) "Se agenda como salidita confirmada" else "Tu pareja podrá confirmarla luego",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
                     )
                 }
                 Switch(
@@ -692,7 +751,7 @@ fun AddEditEventScreen(
                     onCheckedChange = { confirmarDirecto = it },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = SurfaceWhite,
-                        checkedTrackColor = VioletPrimary
+                        checkedTrackColor = colors.accent
                     )
                 )
             }
@@ -714,12 +773,12 @@ fun AddEditEventScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text("Eliminar", color = SurfaceWhite, fontWeight = FontWeight.Bold)
+                        Text("Eliminar", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { mostrarDialogoEliminar = false }) {
-                        Text("Cancelar", color = TextPrimary)
+                        Text("Cancelar", color = colors.textPrimary)
                     }
                 }
             )
@@ -734,20 +793,19 @@ fun AddEditEventScreen(
             if (eventoInicial != null && onEliminar != null) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = !guardando) {
-                            mostrarDialogoEliminar = true
-                        }
+                    color = colors.dangerContainer,
+                    border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.3f)),
+                    modifier = Modifier.size(56.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = { mostrarDialogoEliminar = true },
+                        enabled = !guardando,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "Eliminar salidita",
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = colors.danger,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -756,6 +814,12 @@ fun AddEditEventScreen(
 
             Button(
                 onClick = {
+                    if (titulo.isBlank()) {
+                        intentoGuardar = true
+                        scope.launch { scrollState.animateScrollTo(0) }
+                        return@Button
+                    }
+
                     val zone = ZoneId.systemDefault()
                     val inicioZdt = fechaInicioLocal.atTime(LocalTime.of(horaInicioH, horaInicioM)).atZone(zone)
                     val finBruto = fechaFinLocal.atTime(LocalTime.of(horaFinH, horaFinM)).atZone(zone)
@@ -779,14 +843,22 @@ fun AddEditEventScreen(
                         )
                     )
                 },
-                enabled = !guardando && titulo.isNotBlank(),
+                enabled = !guardando,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                 modifier = Modifier
                     .weight(1f)
                     .height(56.dp)
             ) {
-                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, tint = SurfaceWhite)
+                if (guardando) {
+                    CircularProgressIndicator(
+                        color = SurfaceWhite,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, tint = SurfaceWhite)
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
@@ -794,8 +866,8 @@ fun AddEditEventScreen(
                         confirmarDirecto -> "Guardar Salidita Confirmada"
                         else -> "Guardar Propuesta"
                     },
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
                     color = SurfaceWhite
                 )
             }
@@ -804,4 +876,3 @@ fun AddEditEventScreen(
         Spacer(modifier = Modifier.height(140.dp))
     }
 }
-

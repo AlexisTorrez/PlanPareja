@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,12 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FormatQuote
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,26 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.ui.components.PortadaEventoMinimalista
-import com.planpareja.app.ui.theme.BlushPinkBorder
-import com.planpareja.app.ui.theme.BlushPinkCard
-import com.planpareja.app.ui.theme.GoldStar
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
-import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -75,6 +66,7 @@ fun MemoryDetailSheet(
     onDismiss: () -> Unit,
     onEditarRecuerdo: (Evento) -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val fmtFecha = remember {
         DateTimeFormatter.ofPattern("EEEE d 'de' MMMM, yyyy", Locale.forLanguageTag("es-AR"))
@@ -96,7 +88,7 @@ fun MemoryDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SurfaceWhite,
+        containerColor = colors.surface,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(
@@ -113,40 +105,41 @@ fun MemoryDetailSheet(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = LavenderPill
+                    color = colors.pillContainer
                 ) {
                     Text(
                         text = evento.categoria.etiqueta.uppercase(),
-                        color = PlumDark,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = LavenderSoft,
-                        border = BorderStroke(1.dp, LavenderBorder),
-                        modifier = Modifier.clickable { onEditarRecuerdo(evento) }
+                        color = colors.softContainer,
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clip(CircleShape)
+                            .clickable { onEditarRecuerdo(evento) }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Editar recuerdo",
-                                tint = PlumDark,
-                                modifier = Modifier.size(15.dp)
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Editar",
-                                color = PlumDark,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textPrimary
                             )
                         }
                     }
@@ -156,15 +149,15 @@ fun MemoryDetailSheet(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(LavenderSoft)
+                            .background(colors.softContainer)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Cerrar",
-                            tint = PlumDark,
-                            modifier = Modifier.size(18.dp)
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -172,14 +165,11 @@ fun MemoryDetailSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Título de la cita
+            // Título de la salidita
             Text(
                 text = evento.titulo,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = PlumDark
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -190,27 +180,33 @@ fun MemoryDetailSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.CalendarMonth,
                         contentDescription = null,
-                        tint = VioletPrimary,
+                        tint = colors.accentAccessibleText,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = evento.fechaInicio.format(fmtFecha).replaceFirstChar { it.uppercase() },
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
 
                 if (evento.puntuacion != null) {
                     Surface(
                         shape = CircleShape,
-                        color = LavenderSoft,
-                        border = BorderStroke(1.dp, LavenderBorder)
+                        color = colors.softContainer,
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = "Calificación: ${evento.puntuacion} de 5 estrellas"
+                        }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -220,16 +216,15 @@ fun MemoryDetailSheet(
                                 Icon(
                                     imageVector = Icons.Filled.Star,
                                     contentDescription = null,
-                                    tint = GoldStar,
+                                    tint = colors.goldStar,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "${evento.puntuacion}/5",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PlumDark
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textPrimary
                             )
                         }
                     }
@@ -249,7 +244,7 @@ fun MemoryDetailSheet(
                     ) {
                         AsyncImage(
                             model = todasLasFotos.first(),
-                            contentDescription = evento.titulo,
+                            contentDescription = "Foto de ${evento.titulo}",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -264,13 +259,12 @@ fun MemoryDetailSheet(
                             Text(
                                 text = "FOTOS DEL MOMENTO",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
+                                color = colors.textSecondary
                             )
                             Text(
                                 text = "${todasLasFotos.size} fotos",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = VioletPrimary
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accentAccessibleText
                             )
                         }
 
@@ -282,7 +276,7 @@ fun MemoryDetailSheet(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            todasLasFotos.forEach { url ->
+                            todasLasFotos.forEachIndexed { idx, url ->
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
                                     modifier = Modifier
@@ -291,7 +285,7 @@ fun MemoryDetailSheet(
                                 ) {
                                     AsyncImage(
                                         model = url,
-                                        contentDescription = null,
+                                        contentDescription = "Foto ${idx + 1} de ${evento.titulo}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -322,8 +316,8 @@ fun MemoryDetailSheet(
             if (!evento.notaRecuerdo.isNullOrBlank()) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = BlushPinkCard),
-                    border = BorderStroke(1.dp, BlushPinkBorder),
+                    colors = CardDefaults.cardColors(containerColor = colors.blushCard),
+                    border = BorderStroke(1.dp, colors.blushBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
@@ -331,14 +325,14 @@ fun MemoryDetailSheet(
                             Icon(
                                 imageVector = Icons.Outlined.FormatQuote,
                                 contentDescription = null,
-                                tint = PlumDark,
+                                tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "NUESTRO RECUERDO",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = PlumDark
+                                color = colors.textPrimary
                             )
                         }
 
@@ -346,12 +340,8 @@ fun MemoryDetailSheet(
 
                         Text(
                             text = "“${evento.notaRecuerdo}”",
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontStyle = FontStyle.Italic,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp
-                            ),
-                            color = TextPrimary
+                            style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                            color = colors.textPrimary
                         )
                     }
                 }
@@ -364,24 +354,24 @@ fun MemoryDetailSheet(
                     Text(
                         text = "DETALLES DE LA SALIDITA",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = evento.descripcion,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
+                        color = colors.textPrimary
                     )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Ubicación y Enlaces (si existen)
+            // Ubicación y Enlaces
             if (!evento.ubicacionTexto.isNullOrBlank() || !evento.linkPost.isNullOrBlank()) {
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = LavenderSoft),
-                    border = BorderStroke(1.dp, LavenderBorder),
+                    colors = CardDefaults.cardColors(containerColor = colors.softContainer),
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -389,6 +379,7 @@ fun MemoryDetailSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 44.dp)
                                     .clickable {
                                         IntentUtils.abrirEnGoogleMaps(context, evento.ubicacionTexto)
                                     },
@@ -402,33 +393,34 @@ fun MemoryDetailSheet(
                                     Icon(
                                         imageVector = Icons.Outlined.Place,
                                         contentDescription = null,
-                                        tint = VioletPrimary,
+                                        tint = colors.accentAccessibleText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = evento.ubicacionTexto,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = TextPrimary
+                                        color = colors.textPrimary
                                     )
                                 }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = "Abrir mapa",
-                                    tint = VioletPrimary,
+                                    contentDescription = "Abrir ubicación en Google Maps",
+                                    tint = colors.accentAccessibleText,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
 
                         if (!evento.ubicacionTexto.isNullOrBlank() && !evento.linkPost.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
 
                         if (!evento.linkPost.isNullOrBlank()) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 44.dp)
                                     .clickable {
                                         IntentUtils.abrirLinkPublicacion(context, evento.linkPost)
                                     },
@@ -437,15 +429,13 @@ fun MemoryDetailSheet(
                             ) {
                                 Text(
                                     text = "Ver publicación / video original",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = VioletPrimary
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.accentAccessibleText
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = "Abrir link",
-                                    tint = VioletPrimary,
+                                    contentDescription = "Abrir publicación original",
+                                    tint = colors.accentAccessibleText,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -458,24 +448,23 @@ fun MemoryDetailSheet(
             // Botón inferior para editar recuerdo
             Button(
                 onClick = { onEditarRecuerdo(evento) },
-                colors = ButtonDefaults.buttonColors(containerColor = PlumDark),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(52.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = null,
-                    tint = SurfaceWhite,
+                    tint = colors.onPlumText,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Editar recuerdo o fotos",
-                    color = SurfaceWhite,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onPlumText
                 )
             }
 

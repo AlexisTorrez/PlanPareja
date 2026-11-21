@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,55 +45,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.planpareja.app.domain.model.CategoriaEvento
-import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.ui.components.PortadaEventoMinimalista
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.GoldStar
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
-import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 fun MemoriesScreen(
-    eventos: List<Evento>,
+    recuerdosFiltrados: List<Evento>,
+    totalRecuerdos: Int,
+    totalFotos: Int,
     categoriaSeleccionada: CategoriaEvento?,
     onSeleccionarCategoria: (CategoriaEvento?) -> Unit,
     onVerRecuerdo: (Evento) -> Unit
 ) {
-    val completados = remember(eventos) {
-        eventos.filter { it.estado == EstadoEvento.COMPLETADO }
-            .sortedByDescending { it.fechaInicio }
-    }
-
-    val recuerdosFiltrados = remember(completados, categoriaSeleccionada) {
-        if (categoriaSeleccionada == null) {
-            completados
-        } else {
-            completados.filter { it.categoria == categoriaSeleccionada }
-        }
-    }
-
-    val totalFotos = remember(completados) {
-        completados.sumOf { ev ->
-            ev.fotosRecuerdo.size + if (!ev.portadaUrl.isNullOrBlank()) 1 else 0
-        }
-    }
+    val colors = PlanParejaTheme.colors
 
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight),
+            .background(colors.background),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 0.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalItemSpacing = 12.dp
@@ -104,19 +79,27 @@ fun MemoriesScreen(
                     .fillMaxWidth()
                     .padding(top = 18.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(LavenderHero)
+                    .background(colors.heroContainer)
                     .padding(18.dp)
             ) {
                 Column {
-                    Text("ÁLBUM DIGITAL", style = MaterialTheme.typography.labelSmall)
-                    Text("Recuerdos", style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        text = "ÁLBUM DIGITAL",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accentAccessibleText
+                    )
+                    Text(
+                        text = "Recuerdos",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = colors.textPrimary
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    colors = CardDefaults.cardColors(containerColor = colors.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -124,12 +107,17 @@ fun MemoriesScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        val etiquetaRecuerdos = if (completados.size == 1) "recuerdo" else "recuerdos"
+                        val etiquetaRecuerdos = if (totalRecuerdos == 1) "recuerdo" else "recuerdos"
                         val etiquetaFotos = if (totalFotos == 1) "foto" else "fotos"
-                        Text("Momentos guardados", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "${completados.size} $etiquetaRecuerdos · $totalFotos $etiquetaFotos",
-                            style = MaterialTheme.typography.titleLarge
+                            text = "Momentos guardados",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
+                        Text(
+                            text = "$totalRecuerdos $etiquetaRecuerdos · $totalFotos $etiquetaFotos",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.textPrimary
                         )
                     }
                 }
@@ -164,13 +152,14 @@ fun MemoriesScreen(
                 Icon(
                     imageVector = Icons.Outlined.AutoAwesome,
                     contentDescription = null,
-                    tint = VioletPrimary,
+                    tint = colors.accentAccessibleText,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "SALIDITAS VIVIDAS · ${recuerdosFiltrados.size}",
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accentAccessibleText
                 )
             }
         }
@@ -179,8 +168,8 @@ fun MemoriesScreen(
             item(span = StaggeredGridItemSpan.FullLine) {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = LavenderSoft),
-                    border = BorderStroke(1.dp, LavenderBorder),
+                    colors = CardDefaults.cardColors(containerColor = colors.softContainer),
+                    border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -192,19 +181,21 @@ fun MemoriesScreen(
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = null,
-                            tint = VioletPrimary,
+                            tint = colors.accentAccessibleText,
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Su álbum está esperando la primera salidita completada",
                             style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Cuando marquen una salida como completada en Saliditas, aparecerá acá con sus fotos y nota.",
                             style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -228,18 +219,25 @@ private fun ChipCategoriaRecuerdo(
     activo: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     Surface(
         shape = CircleShape,
-        color = if (activo) PlumDark else SurfaceWhite,
-        modifier = Modifier.clickable(onClick = onClick)
+        color = if (activo) colors.plumCard else colors.surface,
+        modifier = Modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
     ) {
-        Text(
-            text = texto,
-            color = if (activo) SurfaceWhite else TextPrimary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = texto,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (activo) colors.onPlumText else colors.textPrimary
+            )
+        }
     }
 }
 
@@ -249,6 +247,7 @@ private fun ScrapbookMemoryCard(
     alturaImagen: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val fmt = remember {
         DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-AR"))
     }
@@ -256,8 +255,8 @@ private fun ScrapbookMemoryCard(
 
     Card(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        border = BorderStroke(1.dp, LavenderBorder),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.border),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -277,16 +276,15 @@ private fun ScrapbookMemoryCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = SurfaceWhite,
+                    color = colors.surface,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = evento.categoria.etiqueta,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textPrimary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -296,6 +294,7 @@ private fun ScrapbookMemoryCard(
                 Text(
                     text = evento.titulo,
                     style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -306,15 +305,15 @@ private fun ScrapbookMemoryCard(
                     Icon(
                         imageVector = Icons.Outlined.CalendarMonth,
                         contentDescription = null,
-                        tint = VioletPrimary,
+                        tint = colors.accentAccessibleText,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = evento.fechaInicio.format(fmt).replace(".", ""),
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = VioletPrimary
+                        color = colors.accentAccessibleText
                     )
                 }
 
@@ -325,7 +324,7 @@ private fun ScrapbookMemoryCard(
                             Icon(
                                 imageVector = Icons.Filled.Star,
                                 contentDescription = null,
-                                tint = GoldStar,
+                                tint = colors.goldStar,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -338,7 +337,7 @@ private fun ScrapbookMemoryCard(
                     Text(
                         text = "“$textoNota”",
                         style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                        color = TextSecondary,
+                        color = colors.textSecondary,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -347,4 +346,3 @@ private fun ScrapbookMemoryCard(
         }
     }
 }
-

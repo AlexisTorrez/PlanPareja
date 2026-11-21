@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,19 +24,19 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,27 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.ParejaInfo
 import com.planpareja.app.domain.model.UsuarioPerfil
 import com.planpareja.app.ui.components.AvatarMinimalista
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.BlushPinkBorder
-import com.planpareja.app.ui.theme.BlushPinkCard
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -82,6 +70,7 @@ import java.time.ZoneOffset
 fun ProfileScreen(
     usuarioActual: UsuarioPerfil,
     pareja: ParejaInfo,
+    cargando: Boolean,
     onActualizarNombrePerfil: (String) -> Unit,
     onEditarPareja: (nombre: String, fechaAniversario: LocalDate) -> Unit,
     onDesvincularMiembro: (miembroId: String) -> Unit,
@@ -89,6 +78,7 @@ fun ProfileScreen(
     onRegenerarCodigo: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val esCreador = remember(pareja, usuarioActual.id) { pareja.esCreador(usuarioActual.id) }
     val otroMiembro = remember(pareja.miembros, usuarioActual.id) {
@@ -108,10 +98,22 @@ fun ProfileScreen(
     var miembroADesvincular by remember { mutableStateOf<UsuarioPerfil?>(null) }
     var mostrarDialogoEliminarPareja by remember { mutableStateOf(false) }
 
+    val campoColores = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = colors.softContainer,
+        unfocusedContainerColor = colors.softContainer,
+        focusedBorderColor = colors.accent,
+        unfocusedBorderColor = colors.border,
+        focusedLabelColor = colors.accentAccessibleText,
+        unfocusedLabelColor = colors.textSecondary,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary
+    )
+
     // Diálogo editar Nuestra Historia (Nombre pareja + Fecha inicio)
     if (mostrarDialogoEditarHistoria) {
+        val parejaInvalida = nombreParejaEdit.isBlank()
         AlertDialog(
-            onDismissRequest = { mostrarDialogoEditarHistoria = false },
+            onDismissRequest = { if (!cargando) mostrarDialogoEditarHistoria = false },
             title = { Text("Editar Nuestra Historia") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -119,29 +121,32 @@ fun ProfileScreen(
                         value = nombreParejaEdit,
                         onValueChange = { nombreParejaEdit = it },
                         label = { Text("Nombre de la pareja") },
+                        isError = parejaInvalida,
+                        supportingText = if (parejaInvalida) {
+                            { Text("Ingresá un nombre para su espacio", color = colors.danger) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = LavenderSoft,
-                            unfocusedContainerColor = LavenderSoft,
-                            focusedBorderColor = VioletPrimary,
-                            unfocusedBorderColor = LavenderBorder
-                        )
+                        colors = campoColores
                     )
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = LavenderSoft,
-                        border = BorderStroke(1.dp, LavenderBorder),
+                        color = colors.softContainer,
+                        border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { mostrarDatePickerHistoria = true }
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = !cargando) { mostrarDatePickerHistoria = true }
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = VioletPrimary)
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.accentAccessibleText)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text("Fecha de inicio: $fechaParejaEdit", color = TextPrimary)
+                            Text("Fecha de inicio: $fechaParejaEdit", color = colors.textPrimary)
                         }
                     }
                 }
@@ -152,13 +157,29 @@ fun ProfileScreen(
                         onEditarPareja(nombreParejaEdit, fechaParejaEdit)
                         mostrarDialogoEditarHistoria = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary)
+                    enabled = !cargando && !parejaInvalida,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text("Guardar", color = SurfaceWhite, fontWeight = FontWeight.Bold)
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = SurfaceWhite,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = if (cargando) "Guardando..." else "Guardar",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = SurfaceWhite
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mostrarDialogoEditarHistoria = false }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { mostrarDialogoEditarHistoria = false },
+                    enabled = !cargando
+                ) { Text("Cancelar") }
             }
         )
     }
@@ -178,7 +199,11 @@ fun ProfileScreen(
                         mostrarDatePickerHistoria = false
                     }
                 ) {
-                    Text("Elegir", color = VioletPrimary)
+                    Text(
+                        text = "Elegir",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.accentAccessibleText
+                    )
                 }
             },
             dismissButton = {
@@ -191,21 +216,23 @@ fun ProfileScreen(
 
     // Diálogo editar mi nombre
     if (mostrarDialogoEditarNombre) {
+        val nombreInvalido = nombreEdit.isBlank()
         AlertDialog(
-            onDismissRequest = { mostrarDialogoEditarNombre = false },
+            onDismissRequest = { if (!cargando) mostrarDialogoEditarNombre = false },
             title = { Text("Editar mi nombre") },
             text = {
                 OutlinedTextField(
                     value = nombreEdit,
                     onValueChange = { nombreEdit = it },
                     label = { Text("Tu nombre") },
+                    isError = nombreInvalido,
+                    supportingText = if (nombreInvalido) {
+                        { Text("El nombre no puede quedar vacío", color = colors.danger) }
+                    } else {
+                        null
+                    },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = LavenderSoft,
-                        unfocusedContainerColor = LavenderSoft,
-                        focusedBorderColor = VioletPrimary,
-                        unfocusedBorderColor = LavenderBorder
-                    )
+                    colors = campoColores
                 )
             },
             confirmButton = {
@@ -214,13 +241,29 @@ fun ProfileScreen(
                         onActualizarNombrePerfil(nombreEdit)
                         mostrarDialogoEditarNombre = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary)
+                    enabled = !cargando && !nombreInvalido,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                 ) {
-                    Text("Guardar", color = SurfaceWhite, fontWeight = FontWeight.Bold)
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = SurfaceWhite,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = if (cargando) "Guardando..." else "Guardar",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = SurfaceWhite
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mostrarDialogoEditarNombre = false }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { mostrarDialogoEditarNombre = false },
+                    enabled = !cargando
+                ) { Text("Cancelar") }
             }
         )
     }
@@ -231,7 +274,7 @@ fun ProfileScreen(
         val esAutoDesvinculacion = target.id == usuarioActual.id
 
         AlertDialog(
-            onDismissRequest = { miembroADesvincular = null },
+            onDismissRequest = { if (!cargando) miembroADesvincular = null },
             title = { Text(if (esAutoDesvinculacion) "Salir de la pareja" else "Desvincular a ${target.nombre}") },
             text = {
                 Text(
@@ -249,17 +292,29 @@ fun ProfileScreen(
                         onDesvincularMiembro(target.id)
                         miembroADesvincular = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC0392B))
+                    enabled = !cargando,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onError,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Text(
                         text = if (esAutoDesvinculacion) "Salir de la pareja" else "Desvincular",
-                        color = SurfaceWhite,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onError
                     )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { miembroADesvincular = null }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { miembroADesvincular = null },
+                    enabled = !cargando
+                ) { Text("Cancelar") }
             }
         )
     }
@@ -267,7 +322,7 @@ fun ProfileScreen(
     // Diálogo seguro de eliminación definitiva de pareja
     if (mostrarDialogoEliminarPareja) {
         AlertDialog(
-            onDismissRequest = { mostrarDialogoEliminarPareja = false },
+            onDismissRequest = { if (!cargando) mostrarDialogoEliminarPareja = false },
             title = { Text("¿Eliminar la pareja definitivamente?") },
             text = {
                 Text(
@@ -281,13 +336,29 @@ fun ProfileScreen(
                         mostrarDialogoEliminarPareja = false
                         onEliminarPareja()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC0392B))
+                    enabled = !cargando,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Sí, eliminar pareja", color = SurfaceWhite, fontWeight = FontWeight.Bold)
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onError,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = "Sí, eliminar pareja",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onError
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mostrarDialogoEliminarPareja = false }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { mostrarDialogoEliminarPareja = false },
+                    enabled = !cargando
+                ) { Text("Cancelar") }
             }
         )
     }
@@ -295,22 +366,40 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // Cabecera Perfil
         Column {
-            Text("AJUSTES Y COMUNIDAD", style = MaterialTheme.typography.labelSmall)
-            Text("Mi Perfil", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                text = "AJUSTES Y COMUNIDAD",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.accentAccessibleText
+            )
+            Text(
+                text = "Mi Perfil",
+                style = MaterialTheme.typography.headlineLarge,
+                color = colors.textPrimary
+            )
+        }
+
+        if (cargando) {
+            LinearProgressIndicator(
+                color = colors.accent,
+                trackColor = colors.pillContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+            )
         }
 
         // 1. Tarjeta Mi Usuario
         Card(
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            border = BorderStroke(1.dp, LavenderBorder),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -322,7 +411,7 @@ fun ProfileScreen(
                 AvatarMinimalista(
                     usuario = usuarioActual,
                     placeholderLetra = usuarioActual.nombre.firstOrNull()?.uppercase() ?: "♥",
-                    fondo = VioletPrimary,
+                    fondo = colors.accent,
                     colorTexto = SurfaceWhite,
                     size = 54.dp
                 )
@@ -330,20 +419,31 @@ fun ProfileScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = usuarioActual.nombre,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary
                     )
                     Text(
                         text = usuarioActual.email,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
                     )
                 }
                 Surface(
                     shape = CircleShape,
-                    color = LavenderSoft,
-                    modifier = Modifier.clickable { mostrarDialogoEditarNombre = true }
+                    color = colors.softContainer,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Box(modifier = Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Editar nombre", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                    IconButton(
+                        onClick = { mostrarDialogoEditarNombre = true },
+                        enabled = !cargando,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Editar nombre",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -352,8 +452,8 @@ fun ProfileScreen(
         // 2. Sección Integrantes de la Pareja
         Card(
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            border = BorderStroke(1.dp, LavenderBorder),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -363,38 +463,58 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Nuestra Historia", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Nuestra Historia",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
                         Text(
                             text = "${pareja.nombre} · Desde ${pareja.fechaAniversario ?: "Sin fecha"}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = VioletPrimary
+                            color = colors.accentAccessibleText
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Surface(
                             shape = CircleShape,
-                            color = LavenderSoft,
-                            modifier = Modifier.clickable { mostrarDialogoEditarHistoria = true }
+                            color = colors.softContainer,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 44.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !cargando) { mostrarDialogoEditarHistoria = true }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.Edit, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Editar", style = MaterialTheme.typography.labelLarge, color = TextPrimary, fontSize = 12.sp)
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Editar",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.textPrimary
+                                )
                             }
                         }
 
                         if (esCreador) {
-                            Surface(shape = CircleShape, color = LavenderPill) {
+                            Surface(shape = CircleShape, color = colors.pillContainer) {
                                 Text(
                                     text = "Creador",
-                                    color = VioletPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accentAccessibleText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -408,6 +528,7 @@ fun ProfileScreen(
                     usuario = usuarioActual,
                     rolEtiqueta = if (esCreador) "Creador (Vos)" else "Miembro (Vos)",
                     accionTexto = if (!esCreador) "Salir" else null,
+                    habilitado = !cargando,
                     onAccion = { miembroADesvincular = usuarioActual }
                 )
 
@@ -419,12 +540,13 @@ fun ProfileScreen(
                         usuario = otroMiembro,
                         rolEtiqueta = if (pareja.esCreador(otroMiembro.id)) "Creador" else "Miembro",
                         accionTexto = if (esCreador) "Desvincular" else null,
+                        habilitado = !cargando,
                         onAccion = { miembroADesvincular = otroMiembro }
                     )
                 } else {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = LavenderHero,
+                        color = colors.heroContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -437,9 +559,13 @@ fun ProfileScreen(
                                 Text(
                                     text = if (codigo != null) "Código activo: $codigo" else "Esperando a tu pareja",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary
+                                    color = colors.textPrimary
                                 )
-                                Text("Compartíselo para que se una", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "Compartíselo para que se una",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary
+                                )
                             }
                             TextButton(
                                 onClick = {
@@ -448,11 +574,21 @@ fun ProfileScreen(
                                     } else {
                                         onRegenerarCodigo()
                                     }
-                                }
+                                },
+                                enabled = !cargando
                             ) {
-                                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (codigo != null) "Enviar" else "Generar", color = VioletPrimary)
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = null,
+                                    tint = colors.accentAccessibleText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (cargando && codigo == null) "Generando..." else if (codigo != null) "Enviar" else "Generar",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.accentAccessibleText
+                                )
                             }
                         }
                     }
@@ -464,30 +600,39 @@ fun ProfileScreen(
 
         // 3. Zona de Acciones Inferiores (Cerrar sesión + Eliminar pareja)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Cerrar Sesión
             OutlinedButton(
                 onClick = onCerrarSesion,
+                enabled = !cargando,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, LavenderBorder),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceWhite),
+                border = BorderStroke(1.dp, colors.border),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                    contentDescription = null,
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Cerrar sesión", fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text(
+                    text = "Cerrar sesión",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary
+                )
             }
 
-            // Eliminar pareja (Solo visible para el Creador)
             if (esCreador) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = BlushPinkCard,
-                    border = BorderStroke(1.dp, BlushPinkBorder),
+                    color = colors.blushCard,
+                    border = BorderStroke(1.dp, colors.blushBorder),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { mostrarDialogoEliminarPareja = true }
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(enabled = !cargando) { mostrarDialogoEliminarPareja = true }
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -495,17 +640,38 @@ fun ProfileScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFCE8E6)),
+                                .background(colors.dangerContainer),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = Color(0xFFC0392B), modifier = Modifier.size(20.dp))
+                            if (cargando) {
+                                CircularProgressIndicator(
+                                    color = colors.dangerOnBlush,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteForever,
+                                    contentDescription = null,
+                                    tint = colors.dangerOnBlush,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Eliminar esta pareja", style = MaterialTheme.typography.titleMedium.copy(color = Color(0xFFC0392B)))
-                            Text("Borra el espacio, saliditas y recuerdos para ambos", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Eliminar esta pareja",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.dangerOnBlush
+                            )
+                            Text(
+                                text = "Borra el espacio, saliditas y recuerdos para ambos",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 }
@@ -521,11 +687,13 @@ private fun FilaMiembroPerfil(
     usuario: UsuarioPerfil,
     rolEtiqueta: String,
     accionTexto: String?,
+    habilitado: Boolean,
     onAccion: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = LavenderSoft,
+        color = colors.softContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -537,26 +705,35 @@ private fun FilaMiembroPerfil(
             AvatarMinimalista(
                 usuario = usuario,
                 placeholderLetra = usuario.nombre.firstOrNull()?.uppercase() ?: "♥",
-                fondo = PlumDark,
-                colorTexto = SurfaceWhite,
-                size = 42.dp
+                fondo = colors.plumCard,
+                colorTexto = colors.onPlumText,
+                size = 44.dp
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(usuario.nombre, style = MaterialTheme.typography.titleMedium)
-                Text(rolEtiqueta, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(
+                    text = usuario.nombre,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = rolEtiqueta,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
             }
             if (accionTexto != null) {
-                TextButton(onClick = onAccion) {
+                TextButton(
+                    onClick = onAccion,
+                    enabled = habilitado
+                ) {
                     Text(
                         text = accionTexto,
-                        color = Color(0xFFC0392B),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.danger
                     )
                 }
             }
         }
     }
 }
-

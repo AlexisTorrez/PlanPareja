@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,9 +49,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.planpareja.app.data.repository.EstadoSesionApp
@@ -63,14 +69,7 @@ import com.planpareja.app.ui.memories.MemoriesScreen
 import com.planpareja.app.ui.memories.MemoryDetailSheet
 import com.planpareja.app.ui.onboarding.OnboardingParejaScreen
 import com.planpareja.app.ui.perfil.ProfileScreen
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderPill
 import com.planpareja.app.ui.theme.PlanParejaTheme
-import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
 
 private enum class TabPrincipal(
     val titulo: String,
@@ -80,6 +79,55 @@ private enum class TabPrincipal(
     EVENTOS("Saliditas", Icons.Outlined.CalendarMonth),
     RECUERDOS("Recuerdos", Icons.Outlined.PhotoLibrary),
     PERFIL("Perfil", Icons.Outlined.Person)
+}
+
+private sealed interface RutaEditor {
+    data object Cerrado : RutaEditor
+    data class Abierto(val eventoId: String? = null) : RutaEditor
+
+    companion object {
+        val Saver: Saver<RutaEditor, List<String>> = Saver(
+            save = { ruta ->
+                when (ruta) {
+                    Cerrado -> listOf("0")
+                    is Abierto -> listOf("1", ruta.eventoId.orEmpty())
+                }
+            },
+            restore = { saved ->
+                if (saved.firstOrNull() == "1") {
+                    Abierto(saved.getOrNull(1)?.takeIf { it.isNotEmpty() })
+                } else {
+                    Cerrado
+                }
+            }
+        )
+    }
+}
+
+private sealed interface ModalSalidita {
+    data object Ninguno : ModalSalidita
+    data class DetalleRecuerdo(val eventoId: String) : ModalSalidita
+    data class MarcarCompletada(val eventoId: String) : ModalSalidita
+
+    companion object {
+        val Saver: Saver<ModalSalidita, List<String>> = Saver(
+            save = { modal ->
+                when (modal) {
+                    Ninguno -> listOf("0")
+                    is DetalleRecuerdo -> listOf("1", modal.eventoId)
+                    is MarcarCompletada -> listOf("2", modal.eventoId)
+                }
+            },
+            restore = { saved ->
+                val id = saved.getOrNull(1).orEmpty()
+                when {
+                    saved.firstOrNull() == "1" && id.isNotEmpty() -> DetalleRecuerdo(id)
+                    saved.firstOrNull() == "2" && id.isNotEmpty() -> MarcarCompletada(id)
+                    else -> Ninguno
+                }
+            }
+        )
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -103,8 +151,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
+    val colors = PlanParejaTheme.colors
     val estadoSesion by vm.estadoSesion.collectAsStateWithLifecycle()
     val eventos by vm.eventos.collectAsStateWithLifecycle()
+    val proximaSalidita by vm.proximaSalidita.collectAsStateWithLifecycle()
+    val saliditasFiltradas by vm.saliditasFiltradas.collectAsStateWithLifecycle()
+    val celdasAlmanaque by vm.celdasAlmanaque.collectAsStateWithLifecycle()
+    val recuerdosFiltrados by vm.recuerdosFiltrados.collectAsStateWithLifecycle()
+    val cantidadRecuerdos by vm.cantidadRecuerdos.collectAsStateWithLifecycle()
+    val totalFotosRecuerdos by vm.totalFotosRecuerdos.collectAsStateWithLifecycle()
+
     val mesSeleccionado by vm.mesSeleccionado.collectAsStateWithLifecycle()
     val fechaSeleccionada by vm.fechaSeleccionada.collectAsStateWithLifecycle()
     val filtroEventos by vm.filtroEventos.collectAsStateWithLifecycle()
@@ -114,10 +170,8 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var tabActual by rememberSaveable { mutableStateOf(TabPrincipal.INICIO) }
-    var abriendoEditorEvento by rememberSaveable { mutableStateOf(false) }
-    var eventoAEditarId by rememberSaveable { mutableStateOf<String?>(null) }
-    var eventoACompletarId by rememberSaveable { mutableStateOf<String?>(null) }
-    var recuerdoADetallarId by rememberSaveable { mutableStateOf<String?>(null) }
+    var rutaEditor by rememberSaveable(stateSaver = RutaEditor.Saver) { mutableStateOf(RutaEditor.Cerrado) }
+    var modalActivo by rememberSaveable(stateSaver = ModalSalidita.Saver) { mutableStateOf(ModalSalidita.Ninguno) }
     var mostrandoPantallaCodigoCreado by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(feedback.mensaje) {
@@ -128,46 +182,52 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
         }
     }
 
-    val eventoAEditar: Evento? = remember(eventos, eventoAEditarId) {
-        eventos.firstOrNull { it.id == eventoAEditarId }
-    }
-    val eventoACompletar: Evento? = remember(eventos, eventoACompletarId) {
-        eventos.firstOrNull { it.id == eventoACompletarId }
-    }
-    val recuerdoADetallar: Evento? = remember(eventos, recuerdoADetallarId) {
-        eventos.firstOrNull { it.id == recuerdoADetallarId }
+    val eventoAEditar: Evento? = remember(eventos, rutaEditor) {
+        (rutaEditor as? RutaEditor.Abierto)?.eventoId?.let { id ->
+            eventos.firstOrNull { it.id == id }
+        }
     }
 
-    if (recuerdoADetallar != null) {
-        MemoryDetailSheet(
-            evento = recuerdoADetallar,
-            onDismiss = { recuerdoADetallarId = null },
-            onEditarRecuerdo = { ev ->
-                recuerdoADetallarId = null
-                eventoACompletarId = ev.id
+    when (val modal = modalActivo) {
+        ModalSalidita.Ninguno -> Unit
+        is ModalSalidita.DetalleRecuerdo -> {
+            val recuerdo = eventos.firstOrNull { it.id == modal.eventoId }
+            if (recuerdo != null) {
+                MemoryDetailSheet(
+                    evento = recuerdo,
+                    onDismiss = { modalActivo = ModalSalidita.Ninguno },
+                    onEditarRecuerdo = { ev ->
+                        modalActivo = ModalSalidita.MarcarCompletada(ev.id)
+                    }
+                )
             }
-        )
-    }
-
-    if (eventoACompletar != null) {
-        MarkCompletedSheet(
-            evento = eventoACompletar,
-            guardando = feedback.cargandoAccion,
-            onDismiss = { eventoACompletarId = null },
-            onGuardarRecuerdo = { input ->
-                vm.marcarEventoCompletado(input) {
-                    eventoACompletarId = null
-                    tabActual = TabPrincipal.RECUERDOS
-                }
+        }
+        is ModalSalidita.MarcarCompletada -> {
+            val salidita = eventos.firstOrNull { it.id == modal.eventoId }
+            if (salidita != null) {
+                MarkCompletedSheet(
+                    evento = salidita,
+                    guardando = feedback.cargandoAccion,
+                    onDismiss = { modalActivo = ModalSalidita.Ninguno },
+                    onGuardarRecuerdo = { input ->
+                        vm.marcarEventoCompletado(input) {
+                            modalActivo = ModalSalidita.Ninguno
+                            tabActual = TabPrincipal.RECUERDOS
+                        }
+                    }
+                )
             }
-        )
+        }
     }
 
     Scaffold(
-        containerColor = BackgroundLight,
+        containerColor = colors.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            if (estadoSesion is EstadoSesionApp.ConPareja && !abriendoEditorEvento && !mostrandoPantallaCodigoCreado) {
+            if (estadoSesion is EstadoSesionApp.ConPareja &&
+                rutaEditor is RutaEditor.Cerrado &&
+                !mostrandoPantallaCodigoCreado
+            ) {
                 BananiBottomNavigationBar(
                     tabActual = tabActual,
                     onTabClick = { tabActual = it }
@@ -184,7 +244,7 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
             when (val sesion = estadoSesion) {
                 EstadoSesionApp.Cargando -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = VioletPrimary)
+                        CircularProgressIndicator(color = colors.accent)
                     }
                 }
 
@@ -244,30 +304,24 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                             onCerrarSesion = { vm.cerrarSesion() },
                             onMensajeCopiado = { vm.mostrarMensaje(it) }
                         )
-                    } else if (abriendoEditorEvento) {
+                    } else if (rutaEditor is RutaEditor.Abierto) {
                         BackHandler {
-                            abriendoEditorEvento = false
-                            eventoAEditarId = null
+                            rutaEditor = RutaEditor.Cerrado
                         }
                         AddEditEventScreen(
                             nombreUsuarioActual = sesion.usuario.nombre,
                             eventoInicial = eventoAEditar,
                             guardando = feedback.cargandoAccion,
-                            onVolver = {
-                                abriendoEditorEvento = false
-                                eventoAEditarId = null
-                            },
+                            onVolver = { rutaEditor = RutaEditor.Cerrado },
                             onGuardar = { input ->
                                 vm.guardarEvento(input) {
-                                    abriendoEditorEvento = false
-                                    eventoAEditarId = null
+                                    rutaEditor = RutaEditor.Cerrado
                                     tabActual = TabPrincipal.EVENTOS
                                 }
                             },
                             onEliminar = { id ->
                                 vm.eliminarEvento(id)
-                                abriendoEditorEvento = false
-                                eventoAEditarId = null
+                                rutaEditor = RutaEditor.Cerrado
                             }
                         )
                     } else {
@@ -275,18 +329,15 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                             TabPrincipal.INICIO -> {
                                 HomeDashboardScreen(
                                     pareja = sesion.pareja,
-                                    usuarioActualId = sesion.usuario.id,
-                                    eventos = eventos,
+                                    proximaCita = proximaSalidita,
                                     esModoDemo = sesion.esDemo,
                                     onIrAEventos = { tabActual = TabPrincipal.EVENTOS },
                                     onIrARecuerdos = { tabActual = TabPrincipal.RECUERDOS },
-                                    onIrAPerfil = { tabActual = TabPrincipal.PERFIL },
                                     onCrearNuevaCita = {
-                                        eventoAEditarId = null
-                                        abriendoEditorEvento = true
+                                        rutaEditor = RutaEditor.Abierto(eventoId = null)
                                     },
                                     onCompletarProximaCita = { ev ->
-                                        eventoACompletarId = ev.id
+                                        modalActivo = ModalSalidita.MarcarCompletada(ev.id)
                                     },
                                     onRegenerarCodigo = { vm.regenerarCodigo() }
                                 )
@@ -294,35 +345,38 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
 
                             TabPrincipal.EVENTOS -> {
                                 EventsCalendarScreen(
-                                    eventos = eventos,
+                                    eventosFiltrados = saliditasFiltradas,
+                                    celdasAlmanaque = celdasAlmanaque,
                                     mesSeleccionado = mesSeleccionado,
                                     fechaSeleccionada = fechaSeleccionada,
                                     filtroActual = filtroEventos,
-                                    fechaAniversario = sesion.pareja.fechaAniversario,
                                     onCambiarMes = { vm.cambiarMesAlmanaque(it) },
                                     onIrAHoy = { vm.irAlMesDeHoy() },
                                     onSeleccionarFecha = { vm.alternarSeleccionFecha(it) },
                                     onCambiarFiltro = { vm.cambiarFiltroEventos(it) },
                                     onCrearEvento = {
-                                        eventoAEditarId = null
-                                        abriendoEditorEvento = true
+                                        rutaEditor = RutaEditor.Abierto(eventoId = null)
                                     },
                                     onEditarEvento = { ev ->
-                                        eventoAEditarId = ev.id
-                                        abriendoEditorEvento = true
+                                        rutaEditor = RutaEditor.Abierto(eventoId = ev.id)
                                     },
                                     onConfirmarPropuesta = { vm.confirmarPropuesta(it) },
-                                    onMarcarCompletado = { ev -> eventoACompletarId = ev.id },
-                                    onEliminarEvento = { vm.eliminarEvento(it) }
+                                    onMarcarCompletado = { ev ->
+                                        modalActivo = ModalSalidita.MarcarCompletada(ev.id)
+                                    }
                                 )
                             }
 
                             TabPrincipal.RECUERDOS -> {
                                 MemoriesScreen(
-                                    eventos = eventos,
+                                    recuerdosFiltrados = recuerdosFiltrados,
+                                    totalRecuerdos = cantidadRecuerdos,
+                                    totalFotos = totalFotosRecuerdos,
                                     categoriaSeleccionada = filtroRecuerdos,
                                     onSeleccionarCategoria = { vm.cambiarFiltroRecuerdos(it) },
-                                    onVerRecuerdo = { ev -> recuerdoADetallarId = ev.id }
+                                    onVerRecuerdo = { ev ->
+                                        modalActivo = ModalSalidita.DetalleRecuerdo(ev.id)
+                                    }
                                 )
                             }
 
@@ -330,6 +384,7 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                                 ProfileScreen(
                                     usuarioActual = sesion.usuario,
                                     pareja = sesion.pareja,
+                                    cargando = feedback.cargandoAccion,
                                     onActualizarNombrePerfil = { vm.actualizarPerfil(it) },
                                     onEditarPareja = { nombre, fecha ->
                                         vm.editarHistoriaPareja(nombre, fecha)
@@ -355,12 +410,13 @@ private fun BananiBottomNavigationBar(
     tabActual: TabPrincipal,
     onTabClick: (TabPrincipal) -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     Surface(
-        color = SurfaceWhite,
+        color = colors.surface,
         shadowElevation = 6.dp
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
-            HorizontalDivider(thickness = 0.5.dp, color = LavenderBorder)
+            HorizontalDivider(thickness = 0.5.dp, color = colors.border)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -373,6 +429,11 @@ private fun BananiBottomNavigationBar(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Tab
+                                selected = seleccionado
+                            }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -382,30 +443,30 @@ private fun BananiBottomNavigationBar(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (seleccionado) LavenderPill else Color.Transparent)
+                                .background(if (seleccionado) colors.pillContainer else Color.Transparent)
                                 .padding(horizontal = 20.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = tab.icono,
                                 contentDescription = tab.titulo,
-                                tint = if (seleccionado) VioletPrimary else TextSecondary,
+                                tint = if (seleccionado) colors.accentAccessibleText else colors.textSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = tab.titulo,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
-                            color = if (seleccionado) TextPrimary else TextSecondary
+                            color = if (seleccionado) colors.textPrimary else colors.textSecondary
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Box(
                             modifier = Modifier
                                 .size(4.dp)
                                 .clip(CircleShape)
-                                .background(if (seleccionado) VioletPrimary else Color.Transparent)
+                                .background(if (seleccionado) colors.accentAccessibleText else Color.Transparent)
                         )
                     }
                 }
@@ -413,4 +474,3 @@ private fun BananiBottomNavigationBar(
         }
     }
 }
-

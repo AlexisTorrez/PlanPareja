@@ -26,31 +26,27 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.ui.components.PlanParejaLogo
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.BlushPinkCard
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
 import io.github.jan.supabase.compose.auth.composable.NativeSignInResult
 import io.github.jan.supabase.compose.auth.composable.rememberSignInWithGoogle
 import io.github.jan.supabase.compose.auth.composeAuth
@@ -62,10 +58,14 @@ fun LoginScreen(
     onEntrarDemoConPareja: () -> Unit,
     onEntrarDemoOnboarding: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
+    var iniciandoConGoogle by remember { mutableStateOf(false) }
+
     val supabaseClient = SupabaseProvider.clientOrNull
     val googleAction = if (supabaseClient != null && SupabaseProvider.googleAuthConfigurado) {
         supabaseClient.composeAuth.rememberSignInWithGoogle(
             onResult = { result ->
+                iniciandoConGoogle = false
                 when (result) {
                     is NativeSignInResult.Success -> onLoginExitoso()
                     is NativeSignInResult.ClosedByUser -> Unit
@@ -85,7 +85,7 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,18 +98,21 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(18.dp))
             Text(
                 text = "PLANPAREJA",
-                style = MaterialTheme.typography.labelSmall
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.accentAccessibleText
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Ningún plan juntos\nvuelve a quedar en el aire",
                 style = MaterialTheme.typography.headlineLarge,
+                color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "Guarden ferias, paseos y salidas que ven en redes, celebren sus aniversarios y armen su álbum compartido.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
 
@@ -117,7 +120,7 @@ fun LoginScreen(
 
             Card(
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = LavenderHero),
+                colors = CardDefaults.cardColors(containerColor = colors.heroContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -152,6 +155,7 @@ fun LoginScreen(
             Button(
                 onClick = {
                     if (googleAction != null) {
+                        iniciandoConGoogle = true
                         googleAction.startFlow()
                     } else {
                         onErrorLogin(
@@ -159,36 +163,55 @@ fun LoginScreen(
                         )
                     }
                 },
+                enabled = !iniciandoConGoogle,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = VioletPrimary,
-                    contentColor = SurfaceWhite
+                    containerColor = colors.accent,
+                    contentColor = SurfaceWhite,
+                    disabledContainerColor = colors.accent.copy(alpha = 0.65f),
+                    disabledContentColor = SurfaceWhite
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.AccountCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Continuar con Google",
-                    style = MaterialTheme.typography.titleMedium.copy(color = SurfaceWhite)
-                )
+                if (iniciandoConGoogle) {
+                    CircularProgressIndicator(
+                        color = SurfaceWhite,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Conectando con Google...",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SurfaceWhite
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Continuar con Google",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SurfaceWhite
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
                 onClick = onEntrarDemoConPareja,
+                enabled = !iniciandoConGoogle,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, LavenderBorder),
+                border = BorderStroke(1.dp, colors.border),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = LavenderPill,
-                    contentColor = TextPrimary
+                    containerColor = colors.pillContainer,
+                    contentColor = colors.textPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -196,14 +219,19 @@ fun LoginScreen(
             ) {
                 Text(
                     text = "Explorar Vista Demo (Sofía & Mateo)",
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleSmall
                 )
             }
 
-            TextButton(onClick = onEntrarDemoOnboarding) {
+            Spacer(modifier = Modifier.height(6.dp))
+
+            TextButton(
+                onClick = onEntrarDemoOnboarding,
+                enabled = !iniciandoConGoogle
+            ) {
                 Text(
                     text = "Probar flujo de Crear / Unirse a Pareja",
-                    color = VioletPrimary,
+                    color = colors.accentAccessibleText,
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -211,14 +239,15 @@ fun LoginScreen(
             if (!SupabaseProvider.googleAuthConfigurado) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = BlushPinkCard),
+                    colors = CardDefaults.cardColors(containerColor = colors.blushCard),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
                 ) {
                     Text(
                         text = "Modo local activo: agregá tus credenciales en local.properties para conectar Google Auth + Supabase.",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = PlumDark),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -234,26 +263,34 @@ private fun BeneficioItem(
     titulo: String,
     detalle: String
 ) {
+    val colors = PlanParejaTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(44.dp)
                 .clip(CircleShape)
-                .background(SurfaceWhite),
+                .background(colors.surface),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icono,
                 contentDescription = null,
-                tint = VioletPrimary,
+                tint = colors.accentAccessibleText,
                 modifier = Modifier.size(22.dp)
             )
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column {
-            Text(text = titulo, style = MaterialTheme.typography.titleMedium)
-            Text(text = detalle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
+            Text(
+                text = detalle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
         }
     }
 }
-

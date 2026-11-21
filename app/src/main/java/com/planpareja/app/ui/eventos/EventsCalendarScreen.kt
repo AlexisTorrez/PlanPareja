@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,11 +29,9 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -51,30 +50,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.planpareja.app.core.util.AlmanaqueHelper
 import com.planpareja.app.core.util.CeldaAlmanaque
 import com.planpareja.app.core.util.FiltroEventos
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.ui.components.PortadaEventoMinimalista
-import com.planpareja.app.ui.theme.BackgroundLight
-import com.planpareja.app.ui.theme.GoldStar
-import com.planpareja.app.ui.theme.LavenderBorder
-import com.planpareja.app.ui.theme.LavenderHero
-import com.planpareja.app.ui.theme.LavenderPill
-import com.planpareja.app.ui.theme.LavenderSoft
-import com.planpareja.app.ui.theme.PlumDark
+import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
-import com.planpareja.app.ui.theme.TextMuted
-import com.planpareja.app.ui.theme.TextPrimary
-import com.planpareja.app.ui.theme.TextSecondary
-import com.planpareja.app.ui.theme.VioletPrimary
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -83,11 +74,11 @@ import java.util.Locale
 
 @Composable
 fun EventsCalendarScreen(
-    eventos: List<Evento>,
+    eventosFiltrados: List<Evento>,
+    celdasAlmanaque: List<CeldaAlmanaque>,
     mesSeleccionado: YearMonth,
     fechaSeleccionada: LocalDate?,
     filtroActual: FiltroEventos,
-    fechaAniversario: LocalDate?,
     onCambiarMes: (Long) -> Unit,
     onIrAHoy: () -> Unit,
     onSeleccionarFecha: (LocalDate) -> Unit,
@@ -95,36 +86,19 @@ fun EventsCalendarScreen(
     onCrearEvento: () -> Unit,
     onEditarEvento: (Evento) -> Unit,
     onConfirmarPropuesta: (String) -> Unit,
-    onMarcarCompletado: (Evento) -> Unit,
-    onEliminarEvento: (String) -> Unit
+    onMarcarCompletado: (Evento) -> Unit
 ) {
-    val context = LocalContext.current
+    val colors = PlanParejaTheme.colors
     val localeEs = remember { Locale.forLanguageTag("es-AR") }
     val formatoMesAnio = remember { DateTimeFormatter.ofPattern("MMMM yyyy", localeEs) }
     val mesTitulo = remember(mesSeleccionado) {
         mesSeleccionado.format(formatoMesAnio).replaceFirstChar { it.uppercase() }
     }
 
-    val celdasAlmanaque = remember(mesSeleccionado, eventos, fechaAniversario) {
-        AlmanaqueHelper.construirGrillaMensual(
-            mes = mesSeleccionado,
-            eventosActivos = eventos,
-            fechaAniversario = fechaAniversario
-        )
-    }
-
-    val eventosFiltrados = remember(eventos, filtroActual, fechaSeleccionada) {
-        AlmanaqueHelper.filtrarEventosActivos(
-            eventos = eventos,
-            filtro = filtroActual,
-            fechaSeleccionada = fechaSeleccionada
-        )
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(colors.background)
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -141,27 +115,35 @@ fun EventsCalendarScreen(
                     Column {
                         Text(
                             text = mesTitulo.uppercase(localeEs),
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accentAccessibleText
                         )
                         Text(
                             text = "Nuestras Saliditas",
-                            style = MaterialTheme.typography.headlineLarge
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = colors.textPrimary
                         )
                     }
 
                     if (mesSeleccionado != YearMonth.now() || fechaSeleccionada != null) {
                         Surface(
                             shape = CircleShape,
-                            color = LavenderPill,
-                            modifier = Modifier.clickable(onClick = onIrAHoy)
+                            color = colors.pillContainer,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 44.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onIrAHoy)
                         ) {
-                            Text(
-                                text = "Hoy",
-                                color = VioletPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = "Hoy",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.accentAccessibleText
+                                )
+                            }
                         }
                     }
                 }
@@ -200,25 +182,20 @@ fun EventsCalendarScreen(
                 )
             }
 
-            // 4. Leyenda inferior + atajo a Mapa
+            // 4. Leyenda inferior
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LeyendaPunto(color = VioletPrimary, etiqueta = "Confirmado")
-                        LeyendaPunto(color = Color(0xFFF098BF), etiqueta = "Propuesta")
-                        LeyendaPunto(color = GoldStar, etiqueta = "Mesaniv.")
-                    }
+                    LeyendaPunto(color = colors.accent, etiqueta = "Confirmado")
+                    LeyendaPunto(color = colors.proposalDot, etiqueta = "Propuesta")
+                    LeyendaPunto(color = colors.goldStar, etiqueta = "Mesaniv.")
                 }
             }
 
-            // 5. Título de sección de eventos inferiores
+            // 5. Título de sección de saliditas inferiores
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -231,11 +208,20 @@ fun EventsCalendarScreen(
                     } else {
                         "Próximos no finalizados · ${eventosFiltrados.size}"
                     }
-                    Text(text = tituloLista, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = tituloLista,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
 
                     if (fechaSeleccionada != null) {
                         TextButton(onClick = { onSeleccionarFecha(fechaSeleccionada) }) {
-                            Text("Ver todos", color = VioletPrimary)
+                            Text(
+                                text = "Ver todos",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.accentAccessibleText
+                            )
                         }
                     }
                 }
@@ -245,8 +231,8 @@ fun EventsCalendarScreen(
                 item {
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = LavenderSoft),
-                        border = BorderStroke(1.dp, LavenderBorder),
+                        colors = CardDefaults.cardColors(containerColor = colors.softContainer),
+                        border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -258,19 +244,21 @@ fun EventsCalendarScreen(
                             Icon(
                                 imageVector = Icons.Outlined.CalendarMonth,
                                 contentDescription = null,
-                                tint = VioletPrimary,
+                                tint = colors.accentAccessibleText,
                                 modifier = Modifier.size(34.dp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "No hay saliditas activas para este filtro",
                                 style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Tocá el botón + para agendar una feria, recital o salida en pareja.",
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -291,7 +279,7 @@ fun EventsCalendarScreen(
         FloatingActionButton(
             onClick = onCrearEvento,
             shape = CircleShape,
-            containerColor = VioletPrimary,
+            containerColor = colors.accent,
             contentColor = SurfaceWhite,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -311,12 +299,15 @@ private fun AlmanaqueCard(
     onMesSiguiente: () -> Unit,
     onDiaClick: (LocalDate) -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val diasSemana = listOf("L", "M", "M", "J", "V", "S", "D")
+    val localeEs = remember { Locale.forLanguageTag("es-AR") }
+    val fmtAccesible = remember { DateTimeFormatter.ofPattern("d 'de' MMMM", localeEs) }
 
     Card(
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        border = BorderStroke(1.dp, LavenderBorder),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -327,37 +318,40 @@ private fun AlmanaqueCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = LavenderSoft,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clickable(onClick = onMesAnterior)
+                    color = colors.softContainer,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = onMesAnterior,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
                             contentDescription = "Mes anterior",
-                            tint = TextPrimary
+                            tint = colors.textPrimary
                         )
                     }
                 }
 
                 Text(
                     text = mesTitulo,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary
                 )
 
                 Surface(
                     shape = CircleShape,
-                    color = LavenderSoft,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clickable(onClick = onMesSiguiente)
+                    color = colors.softContainer,
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = onMesSiguiente,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = "Mes siguiente",
-                            tint = TextPrimary
+                            tint = colors.textPrimary
                         )
                     }
                 }
@@ -369,7 +363,9 @@ private fun AlmanaqueCard(
                 diasSemana.forEach { inicial ->
                     Text(
                         text = inicial,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f)
                     )
@@ -382,37 +378,55 @@ private fun AlmanaqueCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp)
+                        .padding(vertical = 2.dp)
                 ) {
                     semana.forEach { celda ->
                         val estaSeleccionada = celda.fecha == fechaSeleccionada
                         val fondoDia = when {
-                            estaSeleccionada -> VioletPrimary
-                            celda.tieneAlgunEvento -> LavenderHero
-                            celda.esHoy -> LavenderSoft
+                            estaSeleccionada -> colors.accent
+                            celda.tieneAlgunEvento -> colors.heroContainer
+                            celda.esHoy -> colors.softContainer
                             else -> Color.Transparent
                         }
                         val bordeDia = when {
-                            celda.esHoy && !estaSeleccionada -> VioletPrimary
-                            celda.tieneAlgunEvento && !estaSeleccionada -> VioletPrimary.copy(alpha = 0.45f)
+                            celda.esHoy && !estaSeleccionada -> colors.accent
+                            celda.tieneAlgunEvento && !estaSeleccionada -> colors.accent.copy(alpha = 0.45f)
                             else -> Color.Transparent
                         }
                         val colorNumero = when {
                             estaSeleccionada -> SurfaceWhite
-                            !celda.esDelMesActual -> TextMuted
-                            celda.esHoy || celda.tieneAlgunEvento -> VioletPrimary
-                            else -> TextPrimary
+                            !celda.esDelMesActual -> colors.textMuted
+                            celda.esHoy || celda.tieneAlgunEvento -> colors.accentAccessibleText
+                            else -> colors.textPrimary
+                        }
+
+                        val descripcionDia = remember(celda, estaSeleccionada) {
+                            buildList {
+                                add(celda.fecha.format(fmtAccesible))
+                                if (celda.esHoy) add("hoy")
+                                if (celda.tieneConfirmado) add("salidita confirmada")
+                                if (celda.tienePropuesta) add("salidita propuesta")
+                                if (celda.esDiaMesaniversario) add("mesaniversario")
+                                if (estaSeleccionada) add("seleccionado")
+                            }.joinToString(", ")
                         }
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { onDiaClick(celda.fecha) },
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = descripcionDia
+                                }
+                                .clickable { onDiaClick(celda.fecha) }
+                                .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
                                     .background(fondoDia)
                                     .border(
@@ -424,13 +438,13 @@ private fun AlmanaqueCard(
                             ) {
                                 Text(
                                     text = celda.fecha.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = colorNumero,
                                     fontWeight = if (celda.tieneAlgunEvento || celda.esHoy || estaSeleccionada) {
                                         FontWeight.ExtraBold
                                     } else {
                                         FontWeight.SemiBold
-                                    },
-                                    fontSize = 14.sp
+                                    }
                                 )
                             }
 
@@ -442,13 +456,13 @@ private fun AlmanaqueCard(
                                 modifier = Modifier.height(6.dp)
                             ) {
                                 if (celda.tieneConfirmado) {
-                                    PuntoIndicador(VioletPrimary)
+                                    PuntoIndicador(colors.accent)
                                 }
                                 if (celda.tienePropuesta) {
-                                    PuntoIndicador(Color(0xFFF098BF))
+                                    PuntoIndicador(colors.proposalDot)
                                 }
                                 if (celda.esDiaMesaniversario) {
-                                    PuntoIndicador(GoldStar)
+                                    PuntoIndicador(colors.goldStar)
                                 }
                             }
                         }
@@ -471,10 +485,15 @@ private fun PuntoIndicador(color: Color) {
 
 @Composable
 private fun LeyendaPunto(color: Color, etiqueta: String) {
+    val colors = PlanParejaTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         PuntoIndicador(color)
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(text = etiqueta, fontSize = 12.sp, color = TextSecondary)
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary
+        )
     }
 }
 
@@ -484,19 +503,26 @@ private fun FiltroChipBanani(
     seleccionado: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     Surface(
         shape = CircleShape,
-        color = if (seleccionado) PlumDark else LavenderSoft,
-        border = if (seleccionado) null else BorderStroke(1.dp, LavenderBorder),
-        modifier = Modifier.clickable(onClick = onClick)
+        color = if (seleccionado) colors.plumCard else colors.softContainer,
+        border = if (seleccionado) null else BorderStroke(1.dp, colors.border),
+        modifier = Modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
     ) {
-        Text(
-            text = texto,
-            color = if (seleccionado) SurfaceWhite else TextPrimary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = texto,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (seleccionado) colors.onPlumText else colors.textPrimary
+            )
+        }
     }
 }
 
@@ -507,6 +533,7 @@ private fun EventoCardBanani(
     onEditar: () -> Unit,
     onMarcarCompletado: () -> Unit
 ) {
+    val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     val localeEs = remember { Locale.forLanguageTag("es-AR") }
     val fmtDia = remember { DateTimeFormatter.ofPattern("EEE d MMM", localeEs) }
@@ -534,8 +561,8 @@ private fun EventoCardBanani(
 
     Card(
         shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        border = BorderStroke(1.dp, LavenderBorder),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -554,7 +581,7 @@ private fun EventoCardBanani(
                 // Badge superior izquierdo: Confirmado / Propuesta
                 Surface(
                     shape = CircleShape,
-                    color = if (evento.estado == EstadoEvento.CONFIRMADO) VioletPrimary else SurfaceWhite,
+                    color = if (evento.estado == EstadoEvento.CONFIRMADO) colors.accent else colors.surface,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
@@ -566,15 +593,14 @@ private fun EventoCardBanani(
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else TextPrimary,
+                            tint = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else colors.textPrimary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = evento.estado.etiqueta,
-                            color = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (evento.estado == EstadoEvento.CONFIRMADO) SurfaceWhite else colors.textPrimary
                         )
                     }
                 }
@@ -582,16 +608,15 @@ private fun EventoCardBanani(
                 // Badge superior derecho: Free o Costo por persona
                 Surface(
                     shape = CircleShape,
-                    color = if (evento.esGratis) PlumDark else SurfaceWhite,
+                    color = if (evento.esGratis) colors.plumCard else colors.surface,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(12.dp)
                 ) {
                     Text(
                         text = textoCosto,
-                        color = if (evento.esGratis) SurfaceWhite else PlumDark,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (evento.esGratis) colors.onPlumText else colors.textPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -606,25 +631,27 @@ private fun EventoCardBanani(
                     Text(
                         text = evento.titulo,
                         style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
                         modifier = Modifier.weight(1f)
                     )
 
                     if (!evento.linkPost.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = CircleShape,
-                            color = LavenderSoft,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clickable {
-                                    IntentUtils.abrirLinkPublicacion(context, evento.linkPost)
-                                }
+                            color = colors.softContainer,
+                            border = BorderStroke(1.dp, colors.border),
+                            modifier = Modifier.size(44.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            IconButton(
+                                onClick = { IntentUtils.abrirLinkPublicacion(context, evento.linkPost) },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Link,
-                                    contentDescription = "Ver post original",
-                                    tint = VioletPrimary,
-                                    modifier = Modifier.size(18.dp)
+                                    contentDescription = "Ver publicación original",
+                                    tint = colors.accentAccessibleText,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -637,16 +664,15 @@ private fun EventoCardBanani(
                     Icon(
                         imageVector = Icons.Outlined.CalendarMonth,
                         contentDescription = null,
-                        tint = VioletPrimary,
+                        tint = colors.accentAccessibleText,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = textoFechaHorario,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = VioletPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.accentAccessibleText,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -656,13 +682,14 @@ private fun EventoCardBanani(
                         Icon(
                             imageVector = Icons.Outlined.LocationOn,
                             contentDescription = null,
-                            tint = TextSecondary,
+                            tint = colors.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = evento.ubicacionTexto,
                             style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -674,6 +701,7 @@ private fun EventoCardBanani(
                     Text(
                         text = evento.descripcion,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -681,7 +709,6 @@ private fun EventoCardBanani(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Botonera inferior según estado (idéntica a PlanParejaEventsCalendar.png)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -691,59 +718,68 @@ private fun EventoCardBanani(
                         Button(
                             onClick = onConfirmar,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                         ) {
-                            Text("Confirmar salidita", fontWeight = FontWeight.Bold, color = SurfaceWhite)
+                            Text(
+                                text = "Confirmar salidita",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = SurfaceWhite
+                            )
                         }
                         Button(
                             onClick = onEditar,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = LavenderSoft,
-                                contentColor = TextPrimary
+                                containerColor = colors.softContainer,
+                                contentColor = colors.textPrimary
                             ),
                             modifier = Modifier
                                 .weight(0.75f)
-                                .height(46.dp)
+                                .height(48.dp)
                         ) {
-                            Text("Editar", fontWeight = FontWeight.Bold)
+                            Text("Editar", style = MaterialTheme.typography.titleSmall)
                         }
                     } else {
                         Button(
                             onClick = onMarcarCompletado,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = PlumDark),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Check,
                                 contentDescription = null,
-                                tint = SurfaceWhite,
+                                tint = colors.onPlumText,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Marcar completada", fontWeight = FontWeight.Bold, color = SurfaceWhite)
+                            Text(
+                                text = "Marcar completada",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.onPlumText
+                            )
                         }
 
                         Surface(
                             shape = CircleShape,
-                            color = LavenderSoft,
-                            border = BorderStroke(1.dp, LavenderBorder),
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clickable(onClick = onEditar)
+                            color = colors.softContainer,
+                            border = BorderStroke(1.dp, colors.border),
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            IconButton(
+                                onClick = onEditar,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Editar",
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(18.dp)
+                                    contentDescription = "Editar salidita",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -752,19 +788,18 @@ private fun EventoCardBanani(
                     // Botón circular Google Maps Intent
                     Surface(
                         shape = CircleShape,
-                        color = SurfaceWhite,
-                        border = BorderStroke(1.dp, LavenderBorder),
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clickable {
-                                IntentUtils.abrirEnGoogleMaps(context, evento.ubicacionTexto)
-                            }
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        IconButton(
+                            onClick = { IntentUtils.abrirEnGoogleMaps(context, evento.ubicacionTexto) },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.LocationOn,
-                                contentDescription = "Abrir en Google Maps",
-                                tint = PlumDark,
+                                contentDescription = "Abrir ubicación en Google Maps",
+                                tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -774,4 +809,3 @@ private fun EventoCardBanani(
         }
     }
 }
-
