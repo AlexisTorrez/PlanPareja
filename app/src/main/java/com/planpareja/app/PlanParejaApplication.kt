@@ -10,7 +10,7 @@ class PlanParejaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = PlanParejaRepository()
+        repository = PlanParejaRepository(this)
     }
 }
 

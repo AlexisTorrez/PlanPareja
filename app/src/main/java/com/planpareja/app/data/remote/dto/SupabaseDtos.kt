@@ -189,4 +189,14 @@ data class PeliculaMarcarVistaDto(
     @SerialName("fecha_vista") val fechaVista: String? = null
 )
 
+@Serializable
+data class ToqueAmorDto(
+    val id: String? = null,
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("enviado_por") val enviadoPor: String,
+    @SerialName("nombre_remitente") val nombreRemitente: String,
+    @SerialName("creado_en") val creadoEn: String? = null
+)
+
+
 

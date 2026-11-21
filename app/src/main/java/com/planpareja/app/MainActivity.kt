@@ -1,6 +1,10 @@
 package com.planpareja.app
 
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -22,12 +26,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Theaters
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,16 +58,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.planpareja.app.data.repository.EstadoSesionApp
 import com.planpareja.app.domain.model.Evento
+import com.planpareja.app.domain.model.ToqueAmor
 import com.planpareja.app.ui.PlanParejaViewModel
 import com.planpareja.app.ui.auth.LoginScreen
 import com.planpareja.app.ui.eventos.AddEditEventScreen
@@ -202,6 +213,23 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     val pelisVistas by vm.pelisVistas.collectAsStateWithLifecycle()
     val promedioEstrellasPelis by vm.promedioEstrellasPelis.collectAsStateWithLifecycle()
     val peliculas by vm.peliculas.collectAsStateWithLifecycle()
+    val ultimoToqueMillis by vm.ultimoToqueEnviadoMillis.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    var latidoRecibidoAlerta by remember { mutableStateOf<ToqueAmor?>(null) }
+
+    LaunchedEffect(Unit) {
+        vm.toqueAmorRecibido.collect { toque ->
+            latidoRecibidoAlerta = toque
+            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 160, 100, 220), -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(longArrayOf(0, 160, 100, 220), -1)
+            }
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -255,6 +283,47 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                 )
             }
         }
+    }
+
+    latidoRecibidoAlerta?.let { toque ->
+        val colors = PlanParejaTheme.colors
+        AlertDialog(
+            onDismissRequest = { latidoRecibidoAlerta = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = colors.surface,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("❤️ ", fontSize = 22.sp)
+                    Text(
+                        text = "¡Latido de amor recibido!",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.accentAccessibleText
+                    )
+                }
+            },
+            text = {
+                Text(
+                    text = "${toque.nombreRemitente} te envió un latido de amor para recordarte cuánto te ama.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { latidoRecibidoAlerta = null },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accentAccessibleText,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("¡Aww, te amo!", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
     }
 
     when (val modal = modalPelicula) {
@@ -402,6 +471,9 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                                     pareja = sesion.pareja,
                                     proximaCita = proximaSalidita,
                                     esModoDemo = sesion.esDemo,
+                                    ultimoToqueMillis = ultimoToqueMillis,
+                                    onEnviarLatido = { vm.enviarToqueAmor() },
+                                    onMostrarMensaje = { vm.mostrarMensaje(it) },
                                     onIrAEventos = { tabActual = TabPrincipal.EVENTOS },
                                     onIrARecuerdos = { tabActual = TabPrincipal.RECUERDOS },
                                     onCrearNuevaCita = {

@@ -1,5 +1,6 @@
 package com.planpareja.app.data.repository
 
+import android.content.Context
 import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.data.remote.dto.CrearParejaRpcResponse
 import com.planpareja.app.data.remote.dto.DesvincularMiembroRpcResponse
@@ -17,6 +18,7 @@ import com.planpareja.app.data.remote.dto.PeliculaDto
 import com.planpareja.app.data.remote.dto.PeliculaInsertDto
 import com.planpareja.app.data.remote.dto.PeliculaMarcarVistaDto
 import com.planpareja.app.data.remote.dto.PrevisualizarInvitacionRpcResponse
+import com.planpareja.app.data.remote.dto.ToqueAmorDto
 import com.planpareja.app.data.remote.dto.UnirseParejaRpcResponse
 import com.planpareja.app.data.remote.dto.UsuarioDto
 import kotlinx.serialization.json.buildJsonObject
@@ -32,6 +34,7 @@ import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.ParejaInfo
 import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.PrevisualizacionPareja
+import com.planpareja.app.domain.model.ToqueAmor
 import com.planpareja.app.domain.model.UsuarioPerfil
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -39,12 +42,20 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.broadcast
+import io.github.jan.supabase.realtime.broadcastFlow
+import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -66,7 +77,7 @@ sealed interface EstadoSesionApp {
     ) : EstadoSesionApp
 }
 
-class PlanParejaRepository {
+class PlanParejaRepository(private val context: Context? = null) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client: SupabaseClient? = SupabaseProvider.clientOrNull
@@ -80,9 +91,24 @@ class PlanParejaRepository {
     private val _peliculas = MutableStateFlow<List<Pelicula>>(emptyList())
     val peliculas: StateFlow<List<Pelicula>> = _peliculas.asStateFlow()
 
+    private val _ultimoToqueEnviadoMillis = MutableStateFlow<Long>(0L)
+    val ultimoToqueEnviadoMillis: StateFlow<Long> = _ultimoToqueEnviadoMillis.asStateFlow()
+
+    private val _toqueAmorRecibido = MutableSharedFlow<ToqueAmor>(extraBufferCapacity = 1)
+    val toqueAmorRecibido: SharedFlow<ToqueAmor> = _toqueAmorRecibido.asSharedFlow()
+
+    private var canalRealtimeLatidos: RealtimeChannel? = null
     private var enModoDemo: Boolean = false
 
     init {
+        context?.let { ctx ->
+            val prefs = ctx.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE)
+            val guardado = prefs.getLong("ultimo_toque_amor_ms", 0L)
+            if (guardado > 0) {
+                _ultimoToqueEnviadoMillis.value = guardado
+            }
+        }
+
         if (client == null) {
             _estadoSesion.value = EstadoSesionApp.NoAutenticado
         } else {
@@ -279,6 +305,8 @@ class PlanParejaRepository {
 
         cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
         cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles)
+        suscribirCanalLatidos(parejaInfo.id, perfil.id)
+        cargarUltimoToqueRemoto(parejaInfo.id, perfil.id)
     }
 
     private suspend fun cargarEventosDePareja(
@@ -1089,6 +1117,110 @@ class PlanParejaRepository {
                 creadoEn = hoy.minusDays(20).atStartOfDay(zone)
             )
         )
+    }
+
+    // =========================================================================
+    // LATIDOS / TOQUES DE AMOR EN TIEMPO REAL
+    // =========================================================================
+
+    private suspend fun suscribirCanalLatidos(parejaId: String, usuarioActualId: String) {
+        val supabase = client ?: return
+        runCatching {
+            canalRealtimeLatidos?.unsubscribe()
+            val canal = supabase.channel("pareja_latidos_$parejaId")
+            canalRealtimeLatidos = canal
+            scope.launch {
+                canal.broadcastFlow<ToqueAmorDto>("latido").collect { dto ->
+                    if (dto.enviadoPor != usuarioActualId) {
+                        _toqueAmorRecibido.emit(
+                            ToqueAmor(
+                                id = dto.id ?: UUID.randomUUID().toString(),
+                                parejaId = dto.parejaId,
+                                enviadoPor = dto.enviadoPor,
+                                nombreRemitente = dto.nombreRemitente,
+                                creadoEn = ZonedDateTime.now()
+                            )
+                        )
+                    }
+                }
+            }
+            canal.subscribe()
+        }
+    }
+
+    private suspend fun cargarUltimoToqueRemoto(parejaId: String, usuarioActualId: String) {
+        val supabase = client ?: return
+        runCatching {
+            val ultimo = supabase.from("toques_amor")
+                .select {
+                    filter {
+                        eq("pareja_id", parejaId)
+                        eq("enviado_por", usuarioActualId)
+                    }
+                    order("creado_en", Order.DESCENDING)
+                    limit(1)
+                }
+                .decodeSingleOrNull<ToqueAmorDto>()
+
+            ultimo?.creadoEn?.let { ts ->
+                val instantMillis = parseTimestamp(ts).toInstant().toEpochMilli()
+                if (instantMillis > _ultimoToqueEnviadoMillis.value) {
+                    _ultimoToqueEnviadoMillis.value = instantMillis
+                }
+            }
+        }
+    }
+
+    suspend fun enviarToqueAmor(): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una sesión activa de pareja")
+
+        val ahora = System.currentTimeMillis()
+        val transcurrido = ahora - _ultimoToqueEnviadoMillis.value
+        if (transcurrido < COOLDOWN_TOQUE_AMOR_MS) {
+            val minRestantes = ((COOLDOWN_TOQUE_AMOR_MS - transcurrido) / 60_000L).coerceAtLeast(1)
+            error("Recargando latido... faltan $minRestantes min ⏳")
+        }
+
+        _ultimoToqueEnviadoMillis.value = ahora
+        context?.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE)?.edit()
+            ?.putLong("ultimo_toque_amor_ms", ahora)
+            ?.apply()
+
+        if (sesion.esDemo) {
+            // En demo, simulamos que la pareja responde con un latido a los 3 segundos
+            scope.launch {
+                delay(3000)
+                val nombreCompanero = sesion.pareja.miembros.firstOrNull { it.id != sesion.usuario.id }?.nombre ?: "Mateo"
+                _toqueAmorRecibido.emit(
+                    ToqueAmor(
+                        id = "demo-latido-${UUID.randomUUID()}",
+                        parejaId = sesion.pareja.id,
+                        enviadoPor = "demo-companero",
+                        nombreRemitente = nombreCompanero,
+                        creadoEn = ZonedDateTime.now()
+                    )
+                )
+            }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        val dto = ToqueAmorDto(
+            parejaId = sesion.pareja.id,
+            enviadoPor = sesion.usuario.id,
+            nombreRemitente = sesion.usuario.nombre
+        )
+
+        // 1. Guardar en base de datos
+        supabase.from("toques_amor").insert(dto)
+
+        // 2. Transmitir por canal Realtime para la pareja
+        canalRealtimeLatidos?.broadcast(event = "latido", message = dto)
+    }
+
+    companion object {
+        const val COOLDOWN_TOQUE_AMOR_MS = 60 * 60 * 1000L // 1 hora
     }
 }
 

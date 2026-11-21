@@ -142,4 +142,13 @@ data class GuardarPeliculaInput(
     val nuevaPortadaBytes: ByteArray? = null
 )
 
+data class ToqueAmor(
+    val id: String,
+    val parejaId: String,
+    val enviadoPor: String,
+    val nombreRemitente: String,
+    val creadoEn: ZonedDateTime
+)
+
+
 

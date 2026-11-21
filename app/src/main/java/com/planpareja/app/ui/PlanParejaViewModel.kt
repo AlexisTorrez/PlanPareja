@@ -16,7 +16,10 @@ import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.GuardarPeliculaInput
+import com.planpareja.app.domain.model.ToqueAmor
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -143,6 +146,21 @@ class PlanParejaViewModel(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+
+    val ultimoToqueEnviadoMillis: StateFlow<Long> = repository.ultimoToqueEnviadoMillis
+    val toqueAmorRecibido: SharedFlow<ToqueAmor> = repository.toqueAmorRecibido
+
+    fun enviarToqueAmor() {
+        viewModelScope.launch {
+            repository.enviarToqueAmor()
+                .onSuccess {
+                    _feedback.update { it.copy(mensaje = "¡Latido de amor enviado a tu pareja! ❤️") }
+                }
+                .onFailure { err ->
+                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo enviar el latido") }
+                }
+        }
+    }
 
     fun limpiarMensaje() {
         _feedback.update { it.copy(mensaje = null) }

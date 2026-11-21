@@ -1,8 +1,13 @@
 package com.planpareja.app.ui.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
@@ -42,13 +48,30 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import com.planpareja.app.core.util.AniversarioCalculator
 import com.planpareja.app.core.util.IntentUtils
@@ -73,7 +96,10 @@ fun HomeDashboardScreen(
     onIrARecuerdos: () -> Unit,
     onCrearNuevaCita: () -> Unit,
     onCompletarProximaCita: (Evento) -> Unit,
-    onRegenerarCodigo: () -> Unit
+    onRegenerarCodigo: () -> Unit,
+    ultimoToqueMillis: Long = 0L,
+    onEnviarLatido: () -> Unit = {},
+    onMostrarMensaje: (String) -> Unit = {}
 ) {
     val colors = PlanParejaTheme.colors
     val context = LocalContext.current
@@ -220,28 +246,12 @@ fun HomeDashboardScreen(
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(82.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.heroContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FavoriteBorder,
-                                        contentDescription = null,
-                                        tint = colors.textPrimary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = resumen.anosDecimalesTexto,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.textPrimary
-                                    )
-                                }
-                            }
+                            BotonLatidoAmorInteractivo(
+                                anosTexto = resumen.anosDecimalesTexto,
+                                ultimoToqueMillis = ultimoToqueMillis,
+                                onEnviarLatido = onEnviarLatido,
+                                onMostrarMensaje = onMostrarMensaje
+                            )
                         }
                     }
 
@@ -670,3 +680,117 @@ private fun ProximaCitaCard(
         }
     }
 }
+
+@Composable
+private fun BotonLatidoAmorInteractivo(
+    anosTexto: String,
+    ultimoToqueMillis: Long,
+    onEnviarLatido: () -> Unit,
+    onMostrarMensaje: (String) -> Unit
+) {
+    val colors = PlanParejaTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember { Animatable(1f) }
+
+    var ahora by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(ultimoToqueMillis) {
+        while (true) {
+            ahora = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
+    val cooldownMs = 3600_000L // 1 hora de recarga
+    val transcurrido = (ahora - ultimoToqueMillis).coerceAtLeast(0L)
+    val enCooldown = ultimoToqueMillis > 0L && transcurrido < cooldownMs
+    val progreso = if (enCooldown) (transcurrido.toFloat() / cooldownMs.toFloat()).coerceIn(0f, 1f) else 1f
+    val minRestantes = if (enCooldown) ((cooldownMs - transcurrido) / 60_000L).coerceAtLeast(1) else 0L
+
+    Box(
+        modifier = Modifier
+            .size(86.dp)
+            .scale(scaleAnim.value)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                if (enCooldown) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onMostrarMensaje("Recargando latido de amor... faltan $minRestantes min ⏳")
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    scope.launch {
+                        scaleAnim.animateTo(1.3f, tween(110))
+                        scaleAnim.animateTo(1f, spring(dampingRatio = 0.45f))
+                    }
+                    onEnviarLatido()
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Aro circular de recarga progresiva (Canvas)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeWidth = 3.5.dp.toPx()
+            val padding = strokeWidth / 2f
+            val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+            val topLeft = Offset(padding, padding)
+
+            // Pista de fondo
+            drawArc(
+                color = colors.pillContainer,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+
+            // Progreso de recarga (de 0° a 360° en 1 hora)
+            val colorProgreso = if (enCooldown) colors.accent else Color(0xFFE11D48)
+            drawArc(
+                color = colorProgreso,
+                startAngle = -90f,
+                sweepAngle = 360f * progreso,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+        }
+
+        // Contenido interno del círculo
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(6.dp)
+        ) {
+            Icon(
+                imageVector = if (enCooldown) Icons.Outlined.FavoriteBorder else Icons.Filled.Favorite,
+                contentDescription = if (enCooldown) "Recargando latido" else "Enviar latido de amor",
+                tint = if (enCooldown) colors.textSecondary else Color(0xFFE11D48),
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = anosTexto,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary
+            )
+            if (enCooldown) {
+                Text(
+                    text = "${minRestantes}m",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.accentAccessibleText,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
