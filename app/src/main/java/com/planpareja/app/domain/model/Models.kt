@@ -121,3 +121,25 @@ data class CompletarEventoInput(
     val nuevasFotosBytes: List<ByteArray> = emptyList()
 )
 
+data class Pelicula(
+    val id: String,
+    val parejaId: String,
+    val creadoPor: String,
+    val nombreCreador: String? = null,
+    val titulo: String,
+    val sinopsis: String? = null,
+    val fotoPortadaUrl: String? = null,
+    val esVista: Boolean = false,
+    val puntuacion: Int? = null,
+    val comentarioResena: String? = null,
+    val fechaVista: LocalDate? = null,
+    val creadoEn: ZonedDateTime? = null
+)
+
+data class GuardarPeliculaInput(
+    val titulo: String,
+    val sinopsis: String? = null,
+    val nuevaPortadaBytes: ByteArray? = null
+)
+
+

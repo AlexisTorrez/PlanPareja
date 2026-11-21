@@ -14,6 +14,8 @@ import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.NuevoEventoInput
+import com.planpareja.app.domain.model.Pelicula
+import com.planpareja.app.domain.model.GuardarPeliculaInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +116,33 @@ class PlanParejaViewModel(
             completados.filter { it.categoria == categoria }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val peliculas: StateFlow<List<Pelicula>> = repository.peliculas
+
+    val pelisPorVer: StateFlow<List<Pelicula>> = peliculas
+        .map { lista ->
+            lista.filter { !it.esVista }
+                .sortedByDescending { it.creadoEn }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val pelisVistas: StateFlow<List<Pelicula>> = peliculas
+        .map { lista ->
+            lista.filter { it.esVista }
+                .sortedByDescending { it.fechaVista ?: it.creadoEn?.toLocalDate() ?: LocalDate.MIN }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val promedioEstrellasPelis: StateFlow<Double> = pelisVistas
+        .map { vistas ->
+            val puntuadas = vistas.mapNotNull { it.puntuacion }
+            if (puntuadas.isNotEmpty()) {
+                puntuadas.average()
+            } else {
+                0.0
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
 
     fun limpiarMensaje() {
         _feedback.update { it.copy(mensaje = null) }
@@ -392,6 +421,64 @@ class PlanParejaViewModel(
             repository.eliminarEvento(eventoId)
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "Salidita eliminada") }
+                }
+        }
+    }
+
+    fun guardarPelicula(
+        titulo: String,
+        sinopsis: String?,
+        fotoBytes: ByteArray?,
+        onCompletado: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            _feedback.update { it.copy(cargandoAccion = true) }
+            val input = GuardarPeliculaInput(
+                titulo = titulo,
+                sinopsis = sinopsis,
+                nuevaPortadaBytes = fotoBytes
+            )
+            val res = repository.guardarPelicula(input)
+            _feedback.update {
+                it.copy(
+                    cargandoAccion = false,
+                    mensaje = if (res.isSuccess) "Película agregada a la lista 🎬" else "No se pudo guardar la película"
+                )
+            }
+            onCompletado(res.isSuccess)
+        }
+    }
+
+    fun marcarPeliculaVista(
+        peliculaId: String,
+        puntuacion: Int,
+        comentario: String?,
+        fechaVista: LocalDate = LocalDate.now(),
+        onCompletado: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            _feedback.update { it.copy(cargandoAccion = true) }
+            val res = repository.marcarPeliculaVista(
+                peliculaId = peliculaId,
+                puntuacion = puntuacion,
+                comentario = comentario,
+                fechaVista = fechaVista
+            )
+            _feedback.update {
+                it.copy(
+                    cargandoAccion = false,
+                    mensaje = if (res.isSuccess) "¡Película marcada como vista! 🍿" else "No se pudo actualizar la película"
+                )
+            }
+            onCompletado(res.isSuccess)
+        }
+    }
+
+    fun eliminarPelicula(peliculaId: String) {
+        viewModelScope.launch {
+            repository.eliminarPelicula(peliculaId)
+                .onSuccess {
+                    _feedback.update { it.copy(mensaje = "Película eliminada") }
                 }
         }
     }

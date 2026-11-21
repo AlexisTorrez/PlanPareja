@@ -13,6 +13,9 @@ import com.planpareja.app.data.remote.dto.InvitacionParejaDto
 import com.planpareja.app.data.remote.dto.ParejaDto
 import com.planpareja.app.data.remote.dto.ParejaMiembroDto
 import com.planpareja.app.data.remote.dto.ParejaUpdateDto
+import com.planpareja.app.data.remote.dto.PeliculaDto
+import com.planpareja.app.data.remote.dto.PeliculaInsertDto
+import com.planpareja.app.data.remote.dto.PeliculaMarcarVistaDto
 import com.planpareja.app.data.remote.dto.PrevisualizarInvitacionRpcResponse
 import com.planpareja.app.data.remote.dto.UnirseParejaRpcResponse
 import com.planpareja.app.data.remote.dto.UsuarioDto
@@ -23,9 +26,11 @@ import com.planpareja.app.domain.model.CompletarEventoInput
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.EventoFoto
+import com.planpareja.app.domain.model.GuardarPeliculaInput
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.ParejaInfo
+import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.PrevisualizacionPareja
 import com.planpareja.app.domain.model.UsuarioPerfil
 import io.github.jan.supabase.SupabaseClient
@@ -72,6 +77,9 @@ class PlanParejaRepository {
     private val _eventos = MutableStateFlow<List<Evento>>(emptyList())
     val eventos: StateFlow<List<Evento>> = _eventos.asStateFlow()
 
+    private val _peliculas = MutableStateFlow<List<Pelicula>>(emptyList())
+    val peliculas: StateFlow<List<Pelicula>> = _peliculas.asStateFlow()
+
     private var enModoDemo: Boolean = false
 
     init {
@@ -91,6 +99,7 @@ class PlanParejaRepository {
                         is SessionStatus.NotAuthenticated,
                         is SessionStatus.RefreshFailure -> {
                             _eventos.value = emptyList()
+                            _peliculas.value = emptyList()
                             _estadoSesion.value = EstadoSesionApp.NoAutenticado
                         }
                     }
@@ -118,6 +127,7 @@ class PlanParejaRepository {
 
         if (!saltarDirectoAPareja) {
             _eventos.value = emptyList()
+            _peliculas.value = emptyList()
             _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = usuarioDemo, esDemo = true)
             return
         }
@@ -131,6 +141,7 @@ class PlanParejaRepository {
         )
 
         _eventos.value = crearEventosEjemplo(parejaDemo.id, usuarioDemo, companeroDemo)
+        _peliculas.value = crearPeliculasEjemplo(parejaDemo.id, usuarioDemo, companeroDemo)
         _estadoSesion.value = EstadoSesionApp.ConPareja(
             usuario = usuarioDemo,
             pareja = parejaDemo,
@@ -142,11 +153,13 @@ class PlanParejaRepository {
         if (enModoDemo) {
             enModoDemo = false
             _eventos.value = emptyList()
+            _peliculas.value = emptyList()
             _estadoSesion.value = EstadoSesionApp.NoAutenticado
             return
         }
         client?.auth?.signOut()
         _eventos.value = emptyList()
+        _peliculas.value = emptyList()
         _estadoSesion.value = EstadoSesionApp.NoAutenticado
     }
 
@@ -265,6 +278,7 @@ class PlanParejaRepository {
         )
 
         cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
+        cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles)
     }
 
     private suspend fun cargarEventosDePareja(
@@ -883,6 +897,196 @@ class PlanParejaRepository {
                 categoria = CategoriaEvento.PASEO,
                 puntuacion = 5,
                 notaRecuerdo = "Nos perdimos buscando la terraza y encontramos el mejor concierto acústico."
+            )
+        )
+    }
+
+    // =========================================================================
+    // GESTIÓN DE PELÍCULAS (WATCHLIST Y YA VISTAS)
+    // =========================================================================
+
+    private suspend fun cargarPeliculasDePareja(
+        parejaId: String,
+        miembros: List<UsuarioPerfil>
+    ) {
+        val supabase = client ?: return
+        val mapaNombres = miembros.associate { it.id to it.nombre }
+
+        val peliculasDto = runCatching {
+            supabase.from("peliculas")
+                .select {
+                    filter { eq("pareja_id", parejaId) }
+                    order("creado_en", Order.DESCENDING)
+                }
+                .decodeList<PeliculaDto>()
+        }.getOrDefault(emptyList())
+
+        _peliculas.value = peliculasDto.map { dto ->
+            dto.toDomain(nombreCreador = mapaNombres[dto.creadoPor] ?: "Compañero/a")
+        }
+    }
+
+    suspend fun guardarPelicula(input: GuardarPeliculaInput): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una sesión activa de pareja")
+
+        if (sesion.esDemo) {
+            val nueva = Pelicula(
+                id = "peli-demo-${UUID.randomUUID()}",
+                parejaId = sesion.pareja.id,
+                creadoPor = sesion.usuario.id,
+                nombreCreador = sesion.usuario.nombre,
+                titulo = input.titulo.trim(),
+                sinopsis = input.sinopsis?.trim()?.ifEmpty { null },
+                fotoPortadaUrl = null,
+                esVista = false,
+                creadoEn = ZonedDateTime.now()
+            )
+            _peliculas.value = listOf(nueva) + _peliculas.value
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        var portadaUrl: String? = null
+        if (input.nuevaPortadaBytes != null) {
+            val ruta = "${sesion.pareja.id}/pelicula_${UUID.randomUUID()}.jpg"
+            val bucket = supabase.storage.from("eventos-media")
+            bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
+                upsert = true
+            }
+            portadaUrl = bucket.publicUrl(ruta)
+        }
+
+        val insertDto = PeliculaInsertDto(
+            parejaId = sesion.pareja.id,
+            creadoPor = sesion.usuario.id,
+            titulo = input.titulo.trim(),
+            sinopsis = input.sinopsis?.trim()?.ifEmpty { null },
+            fotoPortadaUrl = portadaUrl,
+            esVista = false
+        )
+        supabase.from("peliculas").insert(insertDto)
+        cargarPeliculasDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    suspend fun marcarPeliculaVista(
+        peliculaId: String,
+        puntuacion: Int,
+        comentario: String?,
+        fechaVista: LocalDate = LocalDate.now()
+    ): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una sesión activa de pareja")
+
+        val puntajeValido = puntuacion.coerceIn(1, 5)
+
+        if (sesion.esDemo) {
+            _peliculas.value = _peliculas.value.map { peli ->
+                if (peli.id == peliculaId) {
+                    peli.copy(
+                        esVista = true,
+                        puntuacion = puntajeValido,
+                        comentarioResena = comentario?.trim()?.ifEmpty { null },
+                        fechaVista = fechaVista
+                    )
+                } else peli
+            }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        val updateDto = PeliculaMarcarVistaDto(
+            esVista = true,
+            puntuacion = puntajeValido,
+            comentarioResena = comentario?.trim()?.ifEmpty { null },
+            fechaVista = fechaVista.toString()
+        )
+        supabase.from("peliculas").update(updateDto) {
+            filter {
+                eq("id", peliculaId)
+                eq("pareja_id", sesion.pareja.id)
+            }
+        }
+        cargarPeliculasDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    suspend fun eliminarPelicula(peliculaId: String): Result<Unit> = runCatching {
+        val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
+            ?: error("No hay una sesión activa de pareja")
+
+        if (sesion.esDemo) {
+            _peliculas.value = _peliculas.value.filterNot { it.id == peliculaId }
+            return@runCatching
+        }
+
+        val supabase = client ?: error("Supabase no configurado")
+        supabase.from("peliculas").delete {
+            filter {
+                eq("id", peliculaId)
+                eq("pareja_id", sesion.pareja.id)
+            }
+        }
+        cargarPeliculasDePareja(sesion.pareja.id, sesion.pareja.miembros)
+    }
+
+    private fun PeliculaDto.toDomain(nombreCreador: String?): Pelicula = Pelicula(
+        id = id,
+        parejaId = parejaId,
+        creadoPor = creadoPor,
+        nombreCreador = nombreCreador,
+        titulo = titulo,
+        sinopsis = sinopsis,
+        fotoPortadaUrl = fotoPortadaUrl,
+        esVista = esVista,
+        puntuacion = puntuacion,
+        comentarioResena = comentarioResena,
+        fechaVista = fechaVista?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        creadoEn = creadoEn?.let { runCatching { parseTimestamp(it) }.getOrNull() }
+    )
+
+    private fun crearPeliculasEjemplo(
+        parejaId: String,
+        usuario1: UsuarioPerfil,
+        usuario2: UsuarioPerfil?
+    ): List<Pelicula> {
+        val hoy = LocalDate.now()
+        val zone = ZoneId.systemDefault()
+        return listOf(
+            Pelicula(
+                id = "peli-ejemplo-1",
+                parejaId = parejaId,
+                creadoPor = usuario1.id,
+                nombreCreador = usuario1.nombre,
+                titulo = "Interestelar",
+                sinopsis = "Un grupo de astronautas viaja a través de un agujero de gusano para salvar a la humanidad.",
+                fotoPortadaUrl = null,
+                esVista = false,
+                creadoEn = hoy.minusDays(5).atStartOfDay(zone)
+            ),
+            Pelicula(
+                id = "peli-ejemplo-2",
+                parejaId = parejaId,
+                creadoPor = usuario2?.id ?: usuario1.id,
+                nombreCreador = usuario2?.nombre ?: usuario1.nombre,
+                titulo = "Amélie",
+                sinopsis = "Una joven camarera parisina decide ayudar en secreto a cambiar la vida de las personas.",
+                fotoPortadaUrl = null,
+                esVista = false,
+                creadoEn = hoy.minusDays(2).atStartOfDay(zone)
+            ),
+            Pelicula(
+                id = "peli-ejemplo-3",
+                parejaId = parejaId,
+                creadoPor = usuario1.id,
+                nombreCreador = usuario1.nombre,
+                titulo = "El Viaje de Chihiro",
+                sinopsis = "Chihiro entra a un mundo mágico gobernado por dioses y brujas.",
+                fotoPortadaUrl = null,
+                esVista = true,
+                puntuacion = 5,
+                comentarioResena = "Hermosa animación de Ghibli. La vimos comiendo ramen casero en una noche de lluvia 🍜🌧️",
+                fechaVista = hoy.minusDays(14),
+                creadoEn = hoy.minusDays(20).atStartOfDay(zone)
             )
         )
     }

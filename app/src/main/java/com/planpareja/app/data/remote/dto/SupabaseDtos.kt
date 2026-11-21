@@ -156,3 +156,37 @@ data class DesvincularMiembroRpcResponse(
     @SerialName("expira_en") val expiraEn: String? = null
 )
 
+@Serializable
+data class PeliculaDto(
+    val id: String,
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("creado_por") val creadoPor: String,
+    val titulo: String,
+    val sinopsis: String? = null,
+    @SerialName("foto_portada_url") val fotoPortadaUrl: String? = null,
+    @SerialName("es_vista") val esVista: Boolean = false,
+    val puntuacion: Int? = null,
+    @SerialName("comentario_resena") val comentarioResena: String? = null,
+    @SerialName("fecha_vista") val fechaVista: String? = null,
+    @SerialName("creado_en") val creadoEn: String? = null
+)
+
+@Serializable
+data class PeliculaInsertDto(
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("creado_por") val creadoPor: String,
+    val titulo: String,
+    val sinopsis: String? = null,
+    @SerialName("foto_portada_url") val fotoPortadaUrl: String? = null,
+    @SerialName("es_vista") val esVista: Boolean = false
+)
+
+@Serializable
+data class PeliculaMarcarVistaDto(
+    @SerialName("es_vista") val esVista: Boolean = true,
+    val puntuacion: Int,
+    @SerialName("comentario_resena") val comentarioResena: String? = null,
+    @SerialName("fecha_vista") val fechaVista: String? = null
+)
+
+

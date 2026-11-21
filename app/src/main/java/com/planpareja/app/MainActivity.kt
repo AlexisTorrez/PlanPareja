@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,6 +69,9 @@ import com.planpareja.app.ui.home.HomeDashboardScreen
 import com.planpareja.app.ui.memories.MemoriesScreen
 import com.planpareja.app.ui.memories.MemoryDetailSheet
 import com.planpareja.app.ui.onboarding.OnboardingParejaScreen
+import com.planpareja.app.ui.pelis.AddMovieSheet
+import com.planpareja.app.ui.pelis.MarkMovieWatchedSheet
+import com.planpareja.app.ui.pelis.MoviesScreen
 import com.planpareja.app.ui.perfil.ProfileScreen
 import com.planpareja.app.ui.theme.PlanParejaTheme
 
@@ -77,8 +81,35 @@ private enum class TabPrincipal(
 ) {
     INICIO("Inicio", Icons.Outlined.Home),
     EVENTOS("Saliditas", Icons.Outlined.CalendarMonth),
+    PELIS("Pelis", Icons.Outlined.Theaters),
     RECUERDOS("Recuerdos", Icons.Outlined.PhotoLibrary),
     PERFIL("Perfil", Icons.Outlined.Person)
+}
+
+private sealed interface ModalPelicula {
+    data object Ninguno : ModalPelicula
+    data object Agregar : ModalPelicula
+    data class MarcarVista(val peliculaId: String) : ModalPelicula
+
+    companion object {
+        val Saver: Saver<ModalPelicula, List<String>> = Saver(
+            save = { modal ->
+                when (modal) {
+                    Ninguno -> listOf("0")
+                    Agregar -> listOf("1")
+                    is MarcarVista -> listOf("2", modal.peliculaId)
+                }
+            },
+            restore = { saved ->
+                val id = saved.getOrNull(1).orEmpty()
+                when {
+                    saved.firstOrNull() == "1" -> Agregar
+                    saved.firstOrNull() == "2" && id.isNotEmpty() -> MarcarVista(id)
+                    else -> Ninguno
+                }
+            }
+        )
+    }
 }
 
 private sealed interface RutaEditor {
@@ -167,11 +198,17 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     val filtroRecuerdos by vm.filtroCategoriaRecuerdos.collectAsStateWithLifecycle()
     val feedback by vm.feedback.collectAsStateWithLifecycle()
 
+    val pelisPorVer by vm.pelisPorVer.collectAsStateWithLifecycle()
+    val pelisVistas by vm.pelisVistas.collectAsStateWithLifecycle()
+    val promedioEstrellasPelis by vm.promedioEstrellasPelis.collectAsStateWithLifecycle()
+    val peliculas by vm.peliculas.collectAsStateWithLifecycle()
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     var tabActual by rememberSaveable { mutableStateOf(TabPrincipal.INICIO) }
     var rutaEditor by rememberSaveable(stateSaver = RutaEditor.Saver) { mutableStateOf(RutaEditor.Cerrado) }
     var modalActivo by rememberSaveable(stateSaver = ModalSalidita.Saver) { mutableStateOf(ModalSalidita.Ninguno) }
+    var modalPelicula by rememberSaveable(stateSaver = ModalPelicula.Saver) { mutableStateOf(ModalPelicula.Ninguno) }
     var mostrandoPantallaCodigoCreado by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(feedback.mensaje) {
@@ -213,6 +250,40 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                         vm.marcarEventoCompletado(input) {
                             modalActivo = ModalSalidita.Ninguno
                             tabActual = TabPrincipal.RECUERDOS
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    when (val modal = modalPelicula) {
+        ModalPelicula.Ninguno -> Unit
+        ModalPelicula.Agregar -> {
+            AddMovieSheet(
+                guardando = feedback.cargandoAccion,
+                onDismiss = { modalPelicula = ModalPelicula.Ninguno },
+                onGuardar = { titulo, sinopsis, fotoBytes ->
+                    vm.guardarPelicula(titulo, sinopsis, fotoBytes) { exito ->
+                        if (exito) {
+                            modalPelicula = ModalPelicula.Ninguno
+                        }
+                    }
+                }
+            )
+        }
+        is ModalPelicula.MarcarVista -> {
+            val peli = peliculas.firstOrNull { it.id == modal.peliculaId }
+            if (peli != null) {
+                MarkMovieWatchedSheet(
+                    pelicula = peli,
+                    guardando = feedback.cargandoAccion,
+                    onDismiss = { modalPelicula = ModalPelicula.Ninguno },
+                    onGuardar = { puntuacion, comentario, fechaVista ->
+                        vm.marcarPeliculaVista(peli.id, puntuacion, comentario, fechaVista) { exito ->
+                            if (exito) {
+                                modalPelicula = ModalPelicula.Ninguno
+                            }
                         }
                     }
                 )
@@ -367,6 +438,19 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                                 )
                             }
 
+                            TabPrincipal.PELIS -> {
+                                MoviesScreen(
+                                    pelisPorVer = pelisPorVer,
+                                    pelisVistas = pelisVistas,
+                                    promedioEstrellas = promedioEstrellasPelis,
+                                    onAgregarPeliClick = { modalPelicula = ModalPelicula.Agregar },
+                                    onMarcarVistaClick = { peli ->
+                                        modalPelicula = ModalPelicula.MarcarVista(peli.id)
+                                    },
+                                    onEliminarPeliClick = { id -> vm.eliminarPelicula(id) }
+                                )
+                            }
+
                             TabPrincipal.RECUERDOS -> {
                                 MemoriesScreen(
                                     recuerdosFiltrados = recuerdosFiltrados,
@@ -420,7 +504,7 @@ private fun BananiBottomNavigationBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -438,13 +522,13 @@ private fun BananiBottomNavigationBar(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { onTabClick(tab) }
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = 4.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(if (seleccionado) colors.pillContainer else Color.Transparent)
-                                .padding(horizontal = 20.dp, vertical = 7.dp),
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

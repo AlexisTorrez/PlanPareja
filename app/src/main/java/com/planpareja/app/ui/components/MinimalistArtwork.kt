@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,6 +139,7 @@ fun AvatarMinimalista(
     }
 }
 
+
 @Composable
 fun PortadaEventoMinimalista(
     portadaUrl: String?,
@@ -221,4 +223,58 @@ fun PortadaEventoMinimalista(
         }
     }
 }
+
+@Composable
+fun MinimalMovieCover(
+    portadaUrl: String?,
+    modifier: Modifier = Modifier,
+    iconoSize: Dp = 28.dp
+) {
+    Box(
+        modifier = modifier
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF2D1A4E), Color(0xFF4C1D95), Color(0xFF7357D6))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!portadaUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = portadaUrl,
+                contentDescription = "Póster de la película",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.08f),
+                    radius = size.minDimension * 0.6f,
+                    center = Offset(size.width * 0.8f, size.height * 0.2f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.05f),
+                    radius = size.minDimension * 0.45f,
+                    center = Offset(size.width * 0.15f, size.height * 0.8f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(iconoSize * 1.6f)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Theaters,
+                    contentDescription = "Película",
+                    tint = Color.White,
+                    modifier = Modifier.size(iconoSize)
+                )
+            }
+        }
+    }
+}
+
 
