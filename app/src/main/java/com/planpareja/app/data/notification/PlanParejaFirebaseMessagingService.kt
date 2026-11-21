@@ -1,0 +1,84 @@
+package com.planpareja.app.data.notification
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import com.planpareja.app.MainActivity
+import com.planpareja.app.PlanParejaApplication
+import com.planpareja.app.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        val app = application as? PlanParejaApplication ?: return
+        serviceScope.launch {
+            app.repository.actualizarFcmToken(token)
+        }
+    }
+
+    override fun onMessageReceived(remoteMessage: RemoteMessage) {
+        super.onMessageReceived(remoteMessage)
+
+        val titulo = remoteMessage.notification?.title
+            ?: remoteMessage.data["titulo"]
+            ?: "Latido de amor ❤️"
+
+        val cuerpo = remoteMessage.notification?.body
+            ?: remoteMessage.data["mensaje"]
+            ?: "Tu pareja te acaba de enviar un latido de amor"
+
+        mostrarNotificacion(titulo, cuerpo)
+    }
+
+    private fun mostrarNotificacion(titulo: String, cuerpo: String) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+
+        val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            intent,
+            pendingIntentFlags
+        )
+
+        val builder = NotificationCompat.Builder(this, PlanParejaApplication.CANAL_LATIDOS_AMOR)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(titulo)
+            .setContentText(cuerpo)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(cuerpo))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setVibrate(longArrayOf(0, 160, 100, 220))
+
+        try {
+            val notificationManager = NotificationManagerCompat.from(this)
+            notificationManager.notify(ID_NOTIFICACION_LATIDO, builder.build())
+        } catch (_: SecurityException) {
+            // Permiso POST_NOTIFICATIONS denegado por el usuario en Android 13+
+        }
+    }
+
+    companion object {
+        const val ID_NOTIFICACION_LATIDO = 1001
+    }
+}
+

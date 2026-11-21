@@ -1,6 +1,7 @@
 package com.planpareja.app.data.repository
 
 import android.content.Context
+import com.google.firebase.messaging.FirebaseMessaging
 import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.data.remote.dto.CrearParejaRpcResponse
 import com.planpareja.app.data.remote.dto.DesvincularMiembroRpcResponse
@@ -218,6 +219,8 @@ class PlanParejaRepository(private val context: Context? = null) {
                 ?: authUser.email?.substringBefore("@")
                 ?: "Usuario"
         )
+
+        sincronizarFcmToken(perfil.id)
 
         val membresia = runCatching {
             supabase.from("pareja_miembros")
@@ -1217,6 +1220,36 @@ class PlanParejaRepository(private val context: Context? = null) {
 
         // 2. Transmitir por canal Realtime para la pareja
         canalRealtimeLatidos?.broadcast(event = "latido", message = dto)
+    }
+
+    fun sincronizarFcmToken(usuarioId: String) {
+        if (enModoDemo) return
+        try {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    if (!token.isNullOrBlank()) {
+                        scope.launch {
+                            actualizarFcmToken(token, usuarioId)
+                        }
+                    }
+                }
+        } catch (_: Exception) {
+            // Firebase no inicializado o sin conectividad
+        }
+    }
+
+    suspend fun actualizarFcmToken(token: String, usuarioId: String? = null): Result<Unit> = runCatching {
+        if (enModoDemo) return@runCatching
+        val supabase = client ?: return@runCatching
+        val uid = usuarioId ?: when (val s = _estadoSesion.value) {
+            is EstadoSesionApp.ConPareja -> s.usuario.id
+            is EstadoSesionApp.SinPareja -> s.usuario.id
+            else -> null
+        } ?: return@runCatching
+
+        supabase.from("usuarios").update(mapOf("fcm_token" to token)) {
+            filter { eq("id", uid) }
+        }
     }
 
     companion object {

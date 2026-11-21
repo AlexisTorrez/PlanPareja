@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "368275917434",
+    "project_id": "planamor-735f4",
+    "storage_bucket": "planamor-735f4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:368275917434:android:119b62f6b9b512d61b89c3",
+        "android_client_info": {
+          "package_name": "com.planpareja.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIejq35RDH_4LXSswhmn6x_pNBWp9d8dc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
