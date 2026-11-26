@@ -87,15 +87,21 @@ fun MarkCompletedSheet(
     var categoria by remember { mutableStateOf(evento.categoria) }
     val urisFotos = remember { mutableStateListOf<Uri>() }
     val bytesFotos = remember { mutableStateListOf<ByteArray>() }
+    var comprimiendoFotos by remember { mutableIntStateOf(0) }
 
     val multiPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 6)
     ) { uris ->
         if (uris.isNotEmpty()) {
             urisFotos.addAll(uris)
+            comprimiendoFotos += uris.size
             scope.launch {
-                uris.forEach { uri ->
-                    ImageCompressor.comprimirDesdeUri(context, uri)?.let { bytesFotos.add(it) }
+                try {
+                    uris.forEach { uri ->
+                        ImageCompressor.comprimirDesdeUri(context, uri)?.let { bytesFotos.add(it) }
+                    }
+                } finally {
+                    comprimiendoFotos = (comprimiendoFotos - uris.size).coerceAtLeast(0)
                 }
             }
         }
@@ -329,14 +335,14 @@ fun MarkCompletedSheet(
                         )
                     )
                 },
-                enabled = !guardando,
+                enabled = !guardando && comprimiendoFotos == 0,
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                if (guardando) {
+                if (guardando || comprimiendoFotos > 0) {
                     CircularProgressIndicator(
                         color = colors.onPlumText,
                         strokeWidth = 2.dp,
@@ -347,7 +353,11 @@ fun MarkCompletedSheet(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (guardando) "Guardando..." else "Guardar en Recuerdos",
+                    text = when {
+                        comprimiendoFotos > 0 -> "Procesando fotos..."
+                        guardando -> "Guardando..."
+                        else -> "Guardar en Recuerdos"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.onPlumText
                 )

@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.dp
 import com.planpareja.app.core.util.AniversarioCalculator
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.EstadoEvento
@@ -134,32 +133,6 @@ fun HomeDashboardScreen(
                                 text = "Modo Vista Demo",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accentAccessibleText
-                            )
-                        }
-                    }
-                }
-
-                if (!pareja.estaCompleta) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.softContainer,
-                        border = BorderStroke(1.dp, colors.border)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                val codigo = pareja.invitacionActiva?.codigo
-                                if (codigo != null) {
-                                    IntentUtils.compartirCodigoPareja(context, codigo, pareja.nombre)
-                                } else {
-                                    onRegenerarCodigo()
-                                }
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Key,
-                                contentDescription = "Compartir código de pareja",
-                                tint = colors.accentAccessibleText
                             )
                         }
                     }
@@ -693,16 +666,17 @@ private fun BotonLatidoAmorInteractivo(
     val scope = rememberCoroutineScope()
     val scaleAnim = remember { Animatable(1f) }
 
+    val cooldownMs = 3600_000L // 1 hora de recarga
     var ahora by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(ultimoToqueMillis) {
-        while (true) {
-            ahora = System.currentTimeMillis()
+        ahora = System.currentTimeMillis()
+        while (ultimoToqueMillis > 0L && (ahora - ultimoToqueMillis) < cooldownMs) {
             delay(1000L)
+            ahora = System.currentTimeMillis()
         }
     }
 
-    val cooldownMs = 3600_000L // 1 hora de recarga
     val transcurrido = (ahora - ultimoToqueMillis).coerceAtLeast(0L)
     val enCooldown = ultimoToqueMillis > 0L && transcurrido < cooldownMs
     val progreso = if (enCooldown) (transcurrido.toFloat() / cooldownMs.toFloat()).coerceIn(0f, 1f) else 1f

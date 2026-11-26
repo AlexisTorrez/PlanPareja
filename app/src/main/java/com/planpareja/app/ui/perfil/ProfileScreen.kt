@@ -64,6 +64,8 @@ import com.planpareja.app.ui.theme.SurfaceWhite
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +88,9 @@ fun ProfileScreen(
     }
 
     val fechaBase = pareja.fechaAniversario ?: LocalDate.now()
+    val formatoFechaEs = remember {
+        DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-AR"))
+    }
 
     var mostrarDialogoEditarNombre by remember { mutableStateOf(false) }
     var nombreEdit by remember(usuarioActual.nombre) { mutableStateOf(usuarioActual.nombre) }
@@ -97,6 +102,38 @@ fun ProfileScreen(
 
     var miembroADesvincular by remember { mutableStateOf<UsuarioPerfil?>(null) }
     var mostrarDialogoEliminarPareja by remember { mutableStateOf(false) }
+    var accionPendienteEnDialogo by remember { mutableStateOf(false) }
+    var vioCargandoEnDialogo by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(cargando, accionPendienteEnDialogo) {
+        if (!accionPendienteEnDialogo) {
+            vioCargandoEnDialogo = false
+            return@LaunchedEffect
+        }
+        if (cargando) {
+            vioCargandoEnDialogo = true
+        } else {
+            if (!vioCargandoEnDialogo) {
+                kotlinx.coroutines.delay(150L)
+            }
+            accionPendienteEnDialogo = false
+            vioCargandoEnDialogo = false
+            mostrarDialogoEditarHistoria = false
+            mostrarDialogoEditarNombre = false
+            miembroADesvincular = null
+            mostrarDialogoEliminarPareja = false
+        }
+    }
+
+    val cerrarEditarHistoria = {
+        nombreParejaEdit = pareja.nombre
+        fechaParejaEdit = fechaBase
+        mostrarDialogoEditarHistoria = false
+    }
+    val cerrarEditarNombre = {
+        nombreEdit = usuarioActual.nombre
+        mostrarDialogoEditarNombre = false
+    }
 
     val campoColores = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = colors.softContainer,
@@ -113,7 +150,7 @@ fun ProfileScreen(
     if (mostrarDialogoEditarHistoria) {
         val parejaInvalida = nombreParejaEdit.isBlank()
         AlertDialog(
-            onDismissRequest = { if (!cargando) mostrarDialogoEditarHistoria = false },
+            onDismissRequest = { if (!cargando) cerrarEditarHistoria() },
             title = { Text("Editar Nuestra Historia") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -146,7 +183,10 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.accentAccessibleText)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text("Fecha de inicio: $fechaParejaEdit", color = colors.textPrimary)
+                            Text(
+                                text = "Fecha de inicio: ${fechaParejaEdit.format(formatoFechaEs)}",
+                                color = colors.textPrimary
+                            )
                         }
                     }
                 }
@@ -154,8 +194,8 @@ fun ProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        accionPendienteEnDialogo = true
                         onEditarPareja(nombreParejaEdit, fechaParejaEdit)
-                        mostrarDialogoEditarHistoria = false
                     },
                     enabled = !cargando && !parejaInvalida,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
@@ -177,7 +217,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { mostrarDialogoEditarHistoria = false },
+                    onClick = cerrarEditarHistoria,
                     enabled = !cargando
                 ) { Text("Cancelar") }
             }
@@ -218,7 +258,7 @@ fun ProfileScreen(
     if (mostrarDialogoEditarNombre) {
         val nombreInvalido = nombreEdit.isBlank()
         AlertDialog(
-            onDismissRequest = { if (!cargando) mostrarDialogoEditarNombre = false },
+            onDismissRequest = { if (!cargando) cerrarEditarNombre() },
             title = { Text("Editar mi nombre") },
             text = {
                 OutlinedTextField(
@@ -238,8 +278,8 @@ fun ProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        accionPendienteEnDialogo = true
                         onActualizarNombrePerfil(nombreEdit)
-                        mostrarDialogoEditarNombre = false
                     },
                     enabled = !cargando && !nombreInvalido,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
@@ -261,7 +301,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { mostrarDialogoEditarNombre = false },
+                    onClick = cerrarEditarNombre,
                     enabled = !cargando
                 ) { Text("Cancelar") }
             }
@@ -289,8 +329,8 @@ fun ProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        accionPendienteEnDialogo = true
                         onDesvincularMiembro(target.id)
-                        miembroADesvincular = null
                     },
                     enabled = !cargando,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -333,7 +373,7 @@ fun ProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        mostrarDialogoEliminarPareja = false
+                        accionPendienteEnDialogo = true
                         onEliminarPareja()
                     },
                     enabled = !cargando,
@@ -469,7 +509,7 @@ fun ProfileScreen(
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "${pareja.nombre} · Desde ${pareja.fechaAniversario ?: "Sin fecha"}",
+                            text = "${pareja.nombre} · Desde ${pareja.fechaAniversario?.format(formatoFechaEs) ?: "Sin fecha"}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.accentAccessibleText
                         )

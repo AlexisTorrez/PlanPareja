@@ -13,11 +13,17 @@ import com.planpareja.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onDestroy() {
+        super.onDestroy()
+        serviceScope.cancel()
+    }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
@@ -30,13 +36,19 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
 
+        val remitente = remoteMessage.data["remitente"]?.takeIf { it.isNotBlank() }
+
         val titulo = remoteMessage.notification?.title
             ?: remoteMessage.data["titulo"]
             ?: "Latido de amor ❤️"
 
         val cuerpo = remoteMessage.notification?.body
             ?: remoteMessage.data["mensaje"]
-            ?: "Tu pareja te acaba de enviar un latido de amor"
+            ?: if (remitente != null) {
+                "¡$remitente te acaba de enviar un latido de amor!"
+            } else {
+                "Tu pareja te acaba de enviar un latido de amor"
+            }
 
         mostrarNotificacion(titulo, cuerpo)
     }
@@ -46,11 +58,7 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
-        val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
+        val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -60,7 +68,7 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
         )
 
         val builder = NotificationCompat.Builder(this, PlanParejaApplication.CANAL_LATIDOS_AMOR)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_latido)
             .setContentTitle(titulo)
             .setContentText(cuerpo)
             .setStyle(NotificationCompat.BigTextStyle().bigText(cuerpo))

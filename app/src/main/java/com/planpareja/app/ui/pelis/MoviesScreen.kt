@@ -24,9 +24,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Theaters
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,7 +78,7 @@ fun MoviesScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = colors.softContainer,
+        containerColor = colors.background,
         floatingActionButton = {
             if (tabActual == TabPeliculas.POR_VER) {
                 FloatingActionButton(
@@ -115,42 +113,20 @@ fun MoviesScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "CINE EN PAREJA",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colors.accentAccessibleText,
-                                    letterSpacing = 1.2.sp
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (tabActual == TabPeliculas.POR_VER) "¿Qué vemos hoy?" else "Nuestras pelis vistas",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colors.textPrimary
-                                )
-                            }
-                            IconButton(
-                                onClick = onAgregarPeliClick,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Agregar película",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "CINE EN PAREJA",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.accentAccessibleText,
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (tabActual == TabPeliculas.POR_VER) "¿Qué vemos hoy?" else "Nuestras pelis vistas",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.textPrimary
+                        )
 
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -181,7 +157,8 @@ fun MoviesScreen(
                             if (tabActual == TabPeliculas.YA_VISTAS && pelisVistas.isNotEmpty() && promedioEstrellas > 0) {
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
-                                    color = Color(0xFFFEF3C7)
+                                    color = colors.warmBadge,
+                                    border = BorderStroke(1.dp, colors.warmBorder)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -191,14 +168,14 @@ fun MoviesScreen(
                                         Icon(
                                             imageVector = Icons.Filled.Star,
                                             contentDescription = null,
-                                            tint = Color(0xFFB45309),
+                                            tint = colors.goldStar,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Text(
                                             text = String.format(Locale.US, "%.1f", promedioEstrellas),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFFB45309)
+                                            color = colors.textPrimary
                                         )
                                     }
                                 }
@@ -222,7 +199,7 @@ fun MoviesScreen(
                         val porVerActivo = tabActual == TabPeliculas.POR_VER
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = if (porVerActivo) colors.textPrimary else Color.Transparent,
+                            color = if (porVerActivo) colors.plumCard else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { tabActual = TabPeliculas.POR_VER }
@@ -231,7 +208,7 @@ fun MoviesScreen(
                                 text = "Por ver (${pelisPorVer.size})",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (porVerActivo) Color.White else colors.textSecondary,
+                                color = if (porVerActivo) colors.onPlumText else colors.textSecondary,
                                 modifier = Modifier
                                     .padding(vertical = 10.dp)
                                     .fillMaxWidth(),
@@ -242,7 +219,7 @@ fun MoviesScreen(
                         val vistasActivo = tabActual == TabPeliculas.YA_VISTAS
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = if (vistasActivo) colors.textPrimary else Color.Transparent,
+                            color = if (vistasActivo) colors.plumCard else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable { tabActual = TabPeliculas.YA_VISTAS }
@@ -251,7 +228,7 @@ fun MoviesScreen(
                                 text = "Ya vistas (${pelisVistas.size})",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (vistasActivo) Color.White else colors.textSecondary,
+                                color = if (vistasActivo) colors.onPlumText else colors.textSecondary,
                                 modifier = Modifier
                                     .padding(vertical = 10.dp)
                                     .fillMaxWidth(),
@@ -469,7 +446,7 @@ private fun WatchedMovieCard(
 ) {
     val colors = PlanParejaTheme.colors
     val formatter = remember {
-        DateTimeFormatter.ofPattern("d 'de' MMMM, yyyy", Locale.forLanguageTag("es-ES"))
+        DateTimeFormatter.ofPattern("d 'de' MMMM, yyyy", Locale.forLanguageTag("es-AR"))
     }
 
     Surface(
@@ -537,7 +514,7 @@ private fun WatchedMovieCard(
                     ) {
                         for (i in 1..5) {
                             Icon(
-                                imageVector = if (i <= puntuacion) Icons.Filled.Star else Icons.Outlined.Star,
+                                imageVector = if (i <= puntuacion) Icons.Filled.Star else Icons.Outlined.StarOutline,
                                 contentDescription = null,
                                 tint = if (i <= puntuacion) colors.goldStar else colors.textMuted.copy(alpha = 0.4f),
                                 modifier = Modifier.size(15.dp)

@@ -1,0 +1,15 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+.DS_Store
+supabase/.temp/
+PlanPareja (1).md
+Resumen Arquitectura Kotlin y Supabase (1).md
+analisis_colision_codigos.md
+modelo_datos_supabase (1).md
+.agent/

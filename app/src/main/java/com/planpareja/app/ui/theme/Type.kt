@@ -64,6 +64,12 @@ val PlanParejaTypography = Typography(
         fontSize = 22.sp,
         lineHeight = 28.sp
     ),
+    headlineSmall = TextStyle(
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp
+    ),
     titleLarge = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.Bold,

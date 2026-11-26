@@ -96,5 +96,37 @@ class PlanParejaLogicTest {
         assertEquals(1, resultado.size)
         assertEquals("1", resultado.first().id)
     }
+
+    @Test
+    fun `muestra evento pasado no finalizado cuando el usuario toca esa fecha en el calendario`() {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val hoy = LocalDate.of(2026, 11, 26)
+        val eventoPasado = Evento(
+            id = "pasado",
+            parejaId = "p1",
+            creadoPor = "u1",
+            titulo = "Cena pendiente de cerrar",
+            fechaInicio = LocalDate.of(2026, 11, 13).atTime(20, 0).atZone(zone),
+            fechaFin = LocalDate.of(2026, 11, 13).atTime(23, 0).atZone(zone),
+            estado = EstadoEvento.CONFIRMADO
+        )
+
+        val sinFecha = AlmanaqueHelper.filtrarEventosActivos(
+            eventos = listOf(eventoPasado),
+            filtro = FiltroEventos.PROXIMOS,
+            fechaSeleccionada = null,
+            hoy = hoy
+        )
+        assertEquals(0, sinFecha.size)
+
+        val conFecha = AlmanaqueHelper.filtrarEventosActivos(
+            eventos = listOf(eventoPasado),
+            filtro = FiltroEventos.PROXIMOS,
+            fechaSeleccionada = LocalDate.of(2026, 11, 13),
+            hoy = hoy
+        )
+        assertEquals(1, conFecha.size)
+        assertEquals("pasado", conFecha.first().id)
+    }
 }
 

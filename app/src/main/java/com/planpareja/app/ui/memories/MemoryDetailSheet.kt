@@ -445,29 +445,6 @@ fun MemoryDetailSheet(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Botón inferior para editar recuerdo
-            Button(
-                onClick = { onEditarRecuerdo(evento) },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = colors.onPlumText,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Editar recuerdo o fotos",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.onPlumText
-                )
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

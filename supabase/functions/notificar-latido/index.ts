@@ -11,14 +11,31 @@ const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
 
 serve(async (req) => {
   try {
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+    // 0. Validar secreto del webhook (enviado por el trigger desde Supabase Vault)
+    const webhookSecret = req.headers.get("x-webhook-secret") ?? "";
+    const { data: esValido, error: errorSecret } = await supabase.rpc(
+      "verificar_webhook_secret",
+      { p_secret: webhookSecret }
+    );
+
+    if (errorSecret || !esValido) {
+      return new Response(JSON.stringify({ error: "No autorizado" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     const payload = await req.json();
     const record = payload.record;
 
     if (!record || !record.pareja_id || !record.enviado_por) {
-      return new Response(JSON.stringify({ error: "No se proporcionó registro válido" }), { status: 400 });
+      return new Response(JSON.stringify({ error: "No se proporcionó registro válido" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
     }
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
     // 1. Obtener al compañero/a de la pareja
     const { data: miembros, error: errorMiembros } = await supabase
@@ -84,7 +101,8 @@ serve(async (req) => {
       );
 
       const fcmResult = await fcmResponse.json();
-      return new Response(JSON.stringify({ success: true, fcmResult }), {
+      return new Response(JSON.stringify({ success: fcmResponse.ok, fcmResult }), {
+        status: fcmResponse.ok ? 200 : fcmResponse.status,
         headers: { "Content-Type": "application/json" },
       });
     }
@@ -159,3 +177,4 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
   const tokenData = await tokenResponse.json();
   return tokenData.access_token;
 }
+

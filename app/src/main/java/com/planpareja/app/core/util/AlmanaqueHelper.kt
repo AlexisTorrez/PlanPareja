@@ -68,7 +68,7 @@ object AlmanaqueHelper {
         return eventos
             .asSequence()
             .filter { it.estado != EstadoEvento.COMPLETADO && it.estado != EstadoEvento.CANCELADO }
-            .filter { !it.fechaFinLocal.isBefore(hoy) }
+            .filter { fechaSeleccionada != null || !it.fechaFinLocal.isBefore(hoy) }
             .filter { evento ->
                 when (filtro) {
                     FiltroEventos.PROXIMOS -> true

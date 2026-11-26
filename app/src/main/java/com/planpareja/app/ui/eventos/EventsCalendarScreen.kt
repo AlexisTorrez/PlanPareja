@@ -206,7 +206,11 @@ fun EventsCalendarScreen(
                         val fmt = DateTimeFormatter.ofPattern("d 'de' MMMM", localeEs)
                         "Planes del ${fechaSeleccionada.format(fmt)} · ${eventosFiltrados.size}"
                     } else {
-                        "Próximos no finalizados · ${eventosFiltrados.size}"
+                        when (filtroActual) {
+                            FiltroEventos.PROXIMOS -> "Próximos no finalizados · ${eventosFiltrados.size}"
+                            FiltroEventos.PROPUESTAS -> "Propuestas activas · ${eventosFiltrados.size}"
+                            FiltroEventos.CONFIRMADOS -> "Confirmados activos · ${eventosFiltrados.size}"
+                        }
                     }
                     Text(
                         text = tituloLista,
@@ -785,23 +789,25 @@ private fun EventoCardBanani(
                         }
                     }
 
-                    // Botón circular Google Maps Intent
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border),
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        IconButton(
-                            onClick = { IntentUtils.abrirEnGoogleMaps(context, evento.ubicacionTexto) },
-                            modifier = Modifier.fillMaxSize()
+                    // Botón circular Google Maps Intent (solo si hay ubicación cargada)
+                    if (!evento.ubicacionTexto.isNullOrBlank()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.border),
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.LocationOn,
-                                contentDescription = "Abrir ubicación en Google Maps",
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            IconButton(
+                                onClick = { IntentUtils.abrirEnGoogleMaps(context, evento.ubicacionTexto) },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = "Abrir ubicación en Google Maps",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }

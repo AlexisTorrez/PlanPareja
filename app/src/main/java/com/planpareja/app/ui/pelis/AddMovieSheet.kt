@@ -72,6 +72,7 @@ fun AddMovieSheet(
     var sinopsis by remember { mutableStateOf("") }
     var uriFoto by remember { mutableStateOf<Uri?>(null) }
     var bytesFoto by remember { mutableStateOf<ByteArray?>(null) }
+    var comprimiendoFoto by remember { mutableStateOf(false) }
     var intentoGuardar by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -79,8 +80,14 @@ fun AddMovieSheet(
     ) { uri ->
         if (uri != null) {
             uriFoto = uri
+            bytesFoto = null
+            comprimiendoFoto = true
             scope.launch {
-                bytesFoto = ImageCompressor.comprimirDesdeUri(context, uri)
+                try {
+                    bytesFoto = ImageCompressor.comprimirDesdeUri(context, uri)
+                } finally {
+                    comprimiendoFoto = false
+                }
             }
         }
     }
@@ -365,7 +372,7 @@ fun AddMovieSheet(
                         bytesFoto
                     )
                 },
-                enabled = !guardando,
+                enabled = !guardando && !comprimiendoFoto,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -375,12 +382,20 @@ fun AddMovieSheet(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                if (guardando) {
+                if (guardando || comprimiendoFoto) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.5.dp
                     )
+                    if (comprimiendoFoto) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Procesando portada...",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 } else {
                     Icon(
                         imageVector = Icons.Outlined.Movie,

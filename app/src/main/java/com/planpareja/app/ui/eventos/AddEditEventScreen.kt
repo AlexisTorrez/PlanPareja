@@ -158,6 +158,7 @@ fun AddEditEventScreen(
 
     var uriSeleccionada by remember { mutableStateOf<Uri?>(null) }
     var bytesImagenComprimida by remember { mutableStateOf<ByteArray?>(null) }
+    var comprimiendoImagen by remember { mutableStateOf(false) }
 
     var mostrarSelectorFechas by remember { mutableStateOf(false) }
     var mostrarHoraInicio by remember { mutableStateOf(false) }
@@ -168,8 +169,14 @@ fun AddEditEventScreen(
     ) { uri ->
         if (uri != null) {
             uriSeleccionada = uri
+            bytesImagenComprimida = null
+            comprimiendoImagen = true
             scope.launch {
-                bytesImagenComprimida = ImageCompressor.comprimirDesdeUri(context, uri)
+                try {
+                    bytesImagenComprimida = ImageCompressor.comprimirDesdeUri(context, uri)
+                } finally {
+                    comprimiendoImagen = false
+                }
             }
         }
     }
@@ -843,14 +850,14 @@ fun AddEditEventScreen(
                         )
                     )
                 },
-                enabled = !guardando,
+                enabled = !guardando && !comprimiendoImagen,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                 modifier = Modifier
                     .weight(1f)
                     .height(56.dp)
             ) {
-                if (guardando) {
+                if (guardando || comprimiendoImagen) {
                     CircularProgressIndicator(
                         color = SurfaceWhite,
                         strokeWidth = 2.dp,
@@ -862,6 +869,7 @@ fun AddEditEventScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
+                        comprimiendoImagen -> "Procesando foto..."
                         guardando -> "Guardando..."
                         confirmarDirecto -> "Guardar Salidita Confirmada"
                         else -> "Guardar Propuesta"

@@ -17,7 +17,6 @@ import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.GuardarPeliculaInput
 import com.planpareja.app.domain.model.ToqueAmor
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -180,13 +179,13 @@ class PlanParejaViewModel(
 
     fun refrescarDatos() {
         viewModelScope.launch {
-            repository.refrescarTodo()
+            runCatching { repository.refrescarTodo() }
         }
     }
 
     fun cerrarSesion() {
         viewModelScope.launch {
-            repository.cerrarSesion()
+            runCatching { repository.cerrarSesion() }
         }
     }
 
@@ -440,6 +439,9 @@ class PlanParejaViewModel(
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "Salidita eliminada") }
                 }
+                .onFailure { err ->
+                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo eliminar la salidita") }
+                }
         }
     }
 
@@ -497,6 +499,9 @@ class PlanParejaViewModel(
             repository.eliminarPelicula(peliculaId)
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "Película eliminada") }
+                }
+                .onFailure { err ->
+                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo eliminar la película") }
                 }
         }
     }

@@ -47,9 +47,12 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcast
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -80,7 +83,10 @@ sealed interface EstadoSesionApp {
 
 class PlanParejaRepository(private val context: Context? = null) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exceptionHandler = CoroutineExceptionHandler { _, _ ->
+        // Evita que una excepción no capturada en tareas en segundo plano cierre la app
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private val client: SupabaseClient? = SupabaseProvider.clientOrNull
 
     private val _estadoSesion = MutableStateFlow<EstadoSesionApp>(EstadoSesionApp.Cargando)
@@ -99,17 +105,11 @@ class PlanParejaRepository(private val context: Context? = null) {
     val toqueAmorRecibido: SharedFlow<ToqueAmor> = _toqueAmorRecibido.asSharedFlow()
 
     private var canalRealtimeLatidos: RealtimeChannel? = null
+    private var jobRealtimeLatidos: Job? = null
+    private var parejaIdSuscriptaLatidos: String? = null
     private var enModoDemo: Boolean = false
 
     init {
-        context?.let { ctx ->
-            val prefs = ctx.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE)
-            val guardado = prefs.getLong("ultimo_toque_amor_ms", 0L)
-            if (guardado > 0) {
-                _ultimoToqueEnviadoMillis.value = guardado
-            }
-        }
-
         if (client == null) {
             _estadoSesion.value = EstadoSesionApp.NoAutenticado
         } else {
@@ -125,8 +125,10 @@ class PlanParejaRepository(private val context: Context? = null) {
                         }
                         is SessionStatus.NotAuthenticated,
                         is SessionStatus.RefreshFailure -> {
+                            desuscribirCanalLatidos()
                             _eventos.value = emptyList()
                             _peliculas.value = emptyList()
+                            _ultimoToqueEnviadoMillis.value = 0L
                             _estadoSesion.value = EstadoSesionApp.NoAutenticado
                         }
                     }
@@ -177,16 +179,35 @@ class PlanParejaRepository(private val context: Context? = null) {
     }
 
     suspend fun cerrarSesion() {
+        desuscribirCanalLatidos()
+        val usuarioActualId = when (val s = _estadoSesion.value) {
+            is EstadoSesionApp.ConPareja -> s.usuario.id
+            is EstadoSesionApp.SinPareja -> s.usuario.id
+            else -> null
+        }
+
         if (enModoDemo) {
             enModoDemo = false
             _eventos.value = emptyList()
             _peliculas.value = emptyList()
+            _ultimoToqueEnviadoMillis.value = 0L
             _estadoSesion.value = EstadoSesionApp.NoAutenticado
             return
         }
-        client?.auth?.signOut()
+
+        // Limpiar fcm_token del usuario antes de cerrar sesión para no seguir recibiendo push en este dispositivo
+        if (usuarioActualId != null) {
+            runCatching {
+                client?.from("usuarios")?.update(mapOf<String, String?>("fcm_token" to null)) {
+                    filter { eq("id", usuarioActualId) }
+                }
+            }
+        }
+
+        runCatching { client?.auth?.signOut() }
         _eventos.value = emptyList()
         _peliculas.value = emptyList()
+        _ultimoToqueEnviadoMillis.value = 0L
         _estadoSesion.value = EstadoSesionApp.NoAutenticado
     }
 
@@ -200,116 +221,126 @@ class PlanParejaRepository(private val context: Context? = null) {
     }
 
     private suspend fun refrescarContextoRemoto() {
-        val supabase = client ?: return
-        val authUser = supabase.auth.currentUserOrNull() ?: run {
-            _estadoSesion.value = EstadoSesionApp.NoAutenticado
-            return
-        }
-
-        val perfil = runCatching {
-            supabase.from("usuarios")
-                .select {
-                    filter { eq("id", authUser.id) }
-                }
-                .decodeSingleOrNull<UsuarioDto>()
-        }.getOrNull()?.toDomain() ?: UsuarioPerfil(
-            id = authUser.id,
-            email = authUser.email.orEmpty(),
-            nombre = authUser.userMetadata?.get("full_name")?.toString()?.trim('"')
-                ?: authUser.email?.substringBefore("@")
-                ?: "Usuario"
-        )
-
-        sincronizarFcmToken(perfil.id)
-
-        val membresia = runCatching {
-            supabase.from("pareja_miembros")
-                .select {
-                    filter { eq("usuario_id", authUser.id) }
-                }
-                .decodeSingleOrNull<ParejaMiembroDto>()
-        }.getOrNull()
-
-        if (membresia == null) {
-            _eventos.value = emptyList()
-            _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
-            return
-        }
-
-        val parejaDto = supabase.from("parejas")
-            .select {
-                filter { eq("id", membresia.parejaId) }
+        runCatching {
+            val supabase = client ?: return
+            val authUser = supabase.auth.currentUserOrNull() ?: run {
+                desuscribirCanalLatidos()
+                _estadoSesion.value = EstadoSesionApp.NoAutenticado
+                return
             }
-            .decodeSingleOrNull<ParejaDto>()
 
-        if (parejaDto == null) {
-            _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
-            return
-        }
+            cargarCooldownLocal(authUser.id)
 
-        val todasMembresias = supabase.from("pareja_miembros")
-            .select {
-                filter { eq("pareja_id", parejaDto.id) }
-            }
-            .decodeList<ParejaMiembroDto>()
-
-        val miembrosIds = todasMembresias.map { it.usuarioId }
-        val creadorId = todasMembresias.firstOrNull { it.rol == "creador" }?.usuarioId
-
-        val miembrosPerfiles = if (miembrosIds.isNotEmpty()) {
-            supabase.from("usuarios")
-                .select {
-                    filter { isIn("id", miembrosIds) }
-                }
-                .decodeList<UsuarioDto>()
-                .map { it.toDomain() }
-        } else {
-            listOf(perfil)
-        }
-
-        val invitacionActiva = if (miembrosPerfiles.size < 2) {
-            runCatching {
-                supabase.from("invitaciones_pareja")
+            val perfil = runCatching {
+                supabase.from("usuarios")
                     .select {
-                        filter {
-                            eq("pareja_id", parejaDto.id)
-                            eq("usado", false)
-                        }
-                        order("creado_en", Order.DESCENDING)
-                        limit(1)
+                        filter { eq("id", authUser.id) }
                     }
-                    .decodeSingleOrNull<InvitacionParejaDto>()
-            }.getOrNull()?.let { inv ->
-                val expira = parseTimestamp(inv.expiraEn)
-                if (expira.isAfter(ZonedDateTime.now())) {
-                    InvitacionActiva(codigo = inv.codigo, expiraEn = expira)
-                } else {
-                    null
-                }
+                    .decodeSingleOrNull<UsuarioDto>()
+            }.getOrNull()?.toDomain() ?: UsuarioPerfil(
+                id = authUser.id,
+                email = authUser.email.orEmpty(),
+                nombre = authUser.userMetadata?.get("full_name")?.toString()?.trim('"')
+                    ?: authUser.email?.substringBefore("@")
+                    ?: "Usuario"
+            )
+
+            sincronizarFcmToken(perfil.id)
+
+            val membresia = runCatching {
+                supabase.from("pareja_miembros")
+                    .select {
+                        filter { eq("usuario_id", authUser.id) }
+                    }
+                    .decodeSingleOrNull<ParejaMiembroDto>()
+            }.getOrNull()
+
+            if (membresia == null) {
+                desuscribirCanalLatidos()
+                _eventos.value = emptyList()
+                _peliculas.value = emptyList()
+                _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
+                return
             }
-        } else {
-            null
+
+            val parejaDto = supabase.from("parejas")
+                .select {
+                    filter { eq("id", membresia.parejaId) }
+                }
+                .decodeSingleOrNull<ParejaDto>()
+
+            if (parejaDto == null) {
+                desuscribirCanalLatidos()
+                _eventos.value = emptyList()
+                _peliculas.value = emptyList()
+                _estadoSesion.value = EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false)
+                return
+            }
+
+            val todasMembresias = supabase.from("pareja_miembros")
+                .select {
+                    filter { eq("pareja_id", parejaDto.id) }
+                }
+                .decodeList<ParejaMiembroDto>()
+
+            val miembrosIds = todasMembresias.map { it.usuarioId }
+            val creadorId = todasMembresias.firstOrNull { it.rol == "creador" }?.usuarioId
+
+            val miembrosPerfiles = if (miembrosIds.isNotEmpty()) {
+                supabase.from("usuarios")
+                    .select {
+                        filter { isIn("id", miembrosIds) }
+                    }
+                    .decodeList<UsuarioDto>()
+                    .map { it.toDomain() }
+            } else {
+                listOf(perfil)
+            }
+
+            val invitacionActiva = if (miembrosPerfiles.size < 2) {
+                runCatching {
+                    supabase.from("invitaciones_pareja")
+                        .select {
+                            filter {
+                                eq("pareja_id", parejaDto.id)
+                                eq("usado", false)
+                            }
+                            order("creado_en", Order.DESCENDING)
+                            limit(1)
+                        }
+                        .decodeSingleOrNull<InvitacionParejaDto>()
+                }.getOrNull()?.let { inv ->
+                    val expira = parseTimestamp(inv.expiraEn)
+                    if (expira.isAfter(ZonedDateTime.now())) {
+                        InvitacionActiva(codigo = inv.codigo, expiraEn = expira)
+                    } else {
+                        null
+                    }
+                }
+            } else {
+                null
+            }
+
+            val parejaInfo = ParejaInfo(
+                id = parejaDto.id,
+                nombre = parejaDto.nombre,
+                fechaAniversario = parejaDto.fechaAniversario?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                creadorId = creadorId,
+                miembros = miembrosPerfiles,
+                invitacionActiva = invitacionActiva
+            )
+
+            _estadoSesion.value = EstadoSesionApp.ConPareja(
+                usuario = perfil,
+                pareja = parejaInfo,
+                esDemo = false
+            )
+
+            cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
+            cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles)
+            suscribirCanalLatidos(parejaInfo.id, perfil.id)
+            cargarUltimoToqueRemoto(parejaInfo.id, perfil.id)
         }
-
-        val parejaInfo = ParejaInfo(
-            id = parejaDto.id,
-            nombre = parejaDto.nombre,
-            fechaAniversario = parejaDto.fechaAniversario?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-            creadorId = creadorId,
-            miembros = miembrosPerfiles,
-            invitacionActiva = invitacionActiva
-        )
-
-        _estadoSesion.value = EstadoSesionApp.ConPareja(
-            usuario = perfil,
-            pareja = parejaInfo,
-            esDemo = false
-        )
-
-        cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
-        cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles)
-        suscribirCanalLatidos(parejaInfo.id, perfil.id)
-        cargarUltimoToqueRemoto(parejaInfo.id, perfil.id)
     }
 
     private suspend fun cargarEventosDePareja(
@@ -1126,13 +1157,42 @@ class PlanParejaRepository(private val context: Context? = null) {
     // LATIDOS / TOQUES DE AMOR EN TIEMPO REAL
     // =========================================================================
 
+    private fun cargarCooldownLocal(usuarioId: String) {
+        val prefs = context?.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE) ?: return
+        val guardado = prefs.getLong("ultimo_toque_amor_ms_$usuarioId", 0L)
+        _ultimoToqueEnviadoMillis.value = guardado
+    }
+
+    private fun guardarCooldownLocal(usuarioId: String, timestampMillis: Long) {
+        _ultimoToqueEnviadoMillis.value = timestampMillis
+        context?.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE)?.edit()
+            ?.putLong("ultimo_toque_amor_ms_$usuarioId", timestampMillis)
+            ?.apply()
+    }
+
+    private suspend fun desuscribirCanalLatidos() {
+        jobRealtimeLatidos?.cancel()
+        jobRealtimeLatidos = null
+        parejaIdSuscriptaLatidos = null
+        val canal = canalRealtimeLatidos
+        canalRealtimeLatidos = null
+        if (canal != null) {
+            runCatching { canal.unsubscribe() }
+            runCatching { client?.realtime?.removeChannel(canal) }
+        }
+    }
+
     private suspend fun suscribirCanalLatidos(parejaId: String, usuarioActualId: String) {
         val supabase = client ?: return
+        if (parejaIdSuscriptaLatidos == parejaId && jobRealtimeLatidos?.isActive == true) {
+            return
+        }
         runCatching {
-            canalRealtimeLatidos?.unsubscribe()
+            desuscribirCanalLatidos()
             val canal = supabase.channel("pareja_latidos_$parejaId")
             canalRealtimeLatidos = canal
-            scope.launch {
+            parejaIdSuscriptaLatidos = parejaId
+            jobRealtimeLatidos = scope.launch {
                 canal.broadcastFlow<ToqueAmorDto>("latido").collect { dto ->
                     if (dto.enviadoPor != usuarioActualId) {
                         _toqueAmorRecibido.emit(
@@ -1168,7 +1228,7 @@ class PlanParejaRepository(private val context: Context? = null) {
             ultimo?.creadoEn?.let { ts ->
                 val instantMillis = parseTimestamp(ts).toInstant().toEpochMilli()
                 if (instantMillis > _ultimoToqueEnviadoMillis.value) {
-                    _ultimoToqueEnviadoMillis.value = instantMillis
+                    guardarCooldownLocal(usuarioActualId, instantMillis)
                 }
             }
         }
@@ -1185,12 +1245,8 @@ class PlanParejaRepository(private val context: Context? = null) {
             error("Recargando latido... faltan $minRestantes min ⏳")
         }
 
-        _ultimoToqueEnviadoMillis.value = ahora
-        context?.getSharedPreferences("planpareja_prefs", Context.MODE_PRIVATE)?.edit()
-            ?.putLong("ultimo_toque_amor_ms", ahora)
-            ?.apply()
-
         if (sesion.esDemo) {
+            _ultimoToqueEnviadoMillis.value = ahora
             // En demo, simulamos que la pareja responde con un latido a los 3 segundos
             scope.launch {
                 delay(3000)
@@ -1215,11 +1271,14 @@ class PlanParejaRepository(private val context: Context? = null) {
             nombreRemitente = sesion.usuario.nombre
         )
 
-        // 1. Guardar en base de datos
+        // 1. Guardar en base de datos primero; solo si tiene éxito se activa el cooldown
         supabase.from("toques_amor").insert(dto)
+        guardarCooldownLocal(sesion.usuario.id, ahora)
 
-        // 2. Transmitir por canal Realtime para la pareja
-        canalRealtimeLatidos?.broadcast(event = "latido", message = dto)
+        // 2. Transmitir por canal Realtime para la pareja (best-effort; el push ya salió por webhook)
+        runCatching {
+            canalRealtimeLatidos?.broadcast(event = "latido", message = dto)
+        }
     }
 
     fun sincronizarFcmToken(usuarioId: String) {

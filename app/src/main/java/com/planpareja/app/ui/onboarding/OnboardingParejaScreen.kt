@@ -406,7 +406,7 @@ fun OnboardingParejaScreen(
                                 previsualizacionPendiente = prev
                             }
                         },
-                        enabled = !cargando && codigoInput.length >= 6,
+                        enabled = !cargando && codigoInput.length == 8,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = colors.plumCard),
                         modifier = Modifier

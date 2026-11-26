@@ -1,6 +1,8 @@
 package com.planpareja.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -9,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -174,9 +178,14 @@ private sealed interface ModalSalidita {
 
 class MainActivity : ComponentActivity() {
 
+    private val solicitarPermisoNotificaciones = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Si el usuario lo otorga, FCM ya puede mostrar notificaciones push */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        solicitarPermisoNotificacionesSiFalta()
 
         val app = application as PlanParejaApplication
 
@@ -186,6 +195,18 @@ class MainActivity : ComponentActivity() {
                     factory = PlanParejaViewModel.provideFactory(app.repository)
                 )
                 PlanParejaAppRoot(vm = vm)
+            }
+        }
+    }
+
+    private fun solicitarPermisoNotificacionesSiFalta() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val yaOtorgado = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!yaOtorgado) {
+                solicitarPermisoNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
