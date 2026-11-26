@@ -69,6 +69,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
 
 sealed interface EstadoSesionApp {
     data object Cargando : EstadoSesionApp
@@ -343,6 +344,29 @@ class PlanParejaRepository(private val context: Context? = null) {
         }
     }
 
+    private fun extraerRutaStorage(valor: String?): String? {
+        val limpio = valor?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val marcadores = listOf(
+            "/storage/v1/object/public/eventos-media/",
+            "/storage/v1/object/sign/eventos-media/"
+        )
+        for (marcador in marcadores) {
+            val idx = limpio.indexOf(marcador)
+            if (idx >= 0) {
+                return limpio.substring(idx + marcador.length).substringBefore("?")
+            }
+        }
+        return if (limpio.startsWith("http://", true) || limpio.startsWith("https://", true)) null else limpio
+    }
+
+    private suspend fun resolverUrlImagenPrivada(valor: String?): String? {
+        if (valor.isNullOrBlank()) return null
+        val ruta = extraerRutaStorage(valor) ?: return valor
+        return runCatching {
+            client?.storage?.from("eventos-media")?.createSignedUrl(path = ruta, expiresIn = 1.hours)
+        }.getOrNull()
+    }
+
     private suspend fun cargarEventosDePareja(
         parejaId: String,
         miembros: List<UsuarioPerfil>
@@ -366,17 +390,22 @@ class PlanParejaRepository(private val context: Context? = null) {
                     }
                     .decodeList<EventoFotoDto>()
             }.getOrDefault(emptyList())
-                .map { it.toDomain() }
+                .map { dto ->
+                    val dominio = dto.toDomain()
+                    val urlFirmada = resolverUrlImagenPrivada(dto.storagePath.ifBlank { dto.urlPublica })
+                    dominio.copy(urlPublica = urlFirmada ?: dominio.urlPublica)
+                }
                 .groupBy { it.eventoId }
         } else {
             emptyMap()
         }
 
         _eventos.value = eventosDto.map { dto ->
-            dto.toDomain(
+            val evento = dto.toDomain(
                 nombreCreador = mapaNombres[dto.creadoPor],
                 fotos = fotosPorEvento[dto.id].orEmpty()
             )
+            evento.copy(portadaUrl = resolverUrlImagenPrivada(dto.portadaUrl))
         }
     }
 
@@ -672,14 +701,14 @@ class PlanParejaRepository(private val context: Context? = null) {
         }
 
         val supabase = client ?: error("Supabase no configurado")
-        var portadaFinalUrl = input.portadaExistenteUrl
+        var portadaFinalUrl = extraerRutaStorage(input.portadaExistenteUrl) ?: input.portadaExistenteUrl
         if (input.nuevaPortadaBytes != null) {
             val ruta = "${sesion.pareja.id}/portada_${UUID.randomUUID()}.jpg"
             val bucket = supabase.storage.from("eventos-media")
             bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
                 upsert = true
             }
-            portadaFinalUrl = bucket.publicUrl(ruta)
+            portadaFinalUrl = ruta
         }
 
         val inicioIso = input.fechaInicio.toOffsetDateTime().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
@@ -785,7 +814,7 @@ class PlanParejaRepository(private val context: Context? = null) {
                     eventoId = input.eventoId,
                     subidoPor = sesion.usuario.id,
                     storagePath = ruta,
-                    urlPublica = bucket.publicUrl(ruta)
+                    urlPublica = ruta
                 )
             }
             supabase.from("evento_fotos").insert(nuevasFilas)
@@ -984,7 +1013,8 @@ class PlanParejaRepository(private val context: Context? = null) {
         }.getOrDefault(emptyList())
 
         _peliculas.value = peliculasDto.map { dto ->
-            dto.toDomain(nombreCreador = mapaNombres[dto.creadoPor] ?: "Compañero/a")
+            val pelicula = dto.toDomain(nombreCreador = mapaNombres[dto.creadoPor] ?: "Compañero/a")
+            pelicula.copy(fotoPortadaUrl = resolverUrlImagenPrivada(dto.fotoPortadaUrl))
         }
     }
 
@@ -1016,7 +1046,7 @@ class PlanParejaRepository(private val context: Context? = null) {
             bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
                 upsert = true
             }
-            portadaUrl = bucket.publicUrl(ruta)
+            portadaUrl = ruta
         }
 
         val insertDto = PeliculaInsertDto(

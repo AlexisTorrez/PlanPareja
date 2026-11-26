@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.data.repository.PlanParejaRepository
 
 class PlanParejaApplication : Application() {
@@ -13,6 +14,7 @@ class PlanParejaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        SupabaseProvider.inicializar(this)
         repository = PlanParejaRepository(this)
         crearCanalesDeNotificacion()
     }

@@ -1,5 +1,6 @@
 package com.planpareja.app.core.network
 
+import android.content.Context
 import com.planpareja.app.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -11,6 +12,13 @@ import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
 
 object SupabaseProvider {
+
+    @Volatile
+    private var appContext: Context? = null
+
+    fun inicializar(context: Context) {
+        appContext = context.applicationContext
+    }
 
     val estaConfigurado: Boolean
         get() = BuildConfig.SUPABASE_URL.isNotBlank() &&
@@ -27,7 +35,11 @@ object SupabaseProvider {
                 supabaseUrl = BuildConfig.SUPABASE_URL,
                 supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
             ) {
-                install(Auth)
+                install(Auth) {
+                    appContext?.let { ctx ->
+                        sessionManager = EncryptedSessionManager(ctx)
+                    }
+                }
                 install(Postgrest)
                 install(Storage)
                 install(Realtime)

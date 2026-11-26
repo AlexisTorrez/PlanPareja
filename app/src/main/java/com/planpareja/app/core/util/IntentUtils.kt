@@ -39,14 +39,20 @@ object IntentUtils {
             return
         }
 
-        val urlNormalizada = if (limpio.startsWith("http://", true) || limpio.startsWith("https://", true)) {
-            limpio
-        } else {
-            "https://$limpio"
+        val urlNormalizada = when {
+            limpio.startsWith("https://", ignoreCase = true) -> limpio
+            limpio.startsWith("http://", ignoreCase = true) -> "https://" + limpio.substring(7)
+            else -> "https://$limpio"
+        }
+
+        val uri = Uri.parse(urlNormalizada)
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+            Toast.makeText(context, "El enlace no es válido", Toast.LENGTH_SHORT).show()
+            return
         }
 
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlNormalizada)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
         }.onFailure {
             Toast.makeText(context, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
         }
@@ -59,7 +65,11 @@ object IntentUtils {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, mensaje)
         }
-        context.startActivity(Intent.createChooser(sendIntent, "Compartir código de pareja"))
+        runCatching {
+            context.startActivity(Intent.createChooser(sendIntent, "Compartir código de pareja"))
+        }.onFailure {
+            Toast.makeText(context, "No se encontró una app para compartir", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
