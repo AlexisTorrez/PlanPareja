@@ -666,7 +666,7 @@ private fun BotonLatidoAmorInteractivo(
     val scope = rememberCoroutineScope()
     val scaleAnim = remember { Animatable(1f) }
 
-    val cooldownMs = 3600_000L // 1 hora de recarga
+    val cooldownMs = com.planpareja.app.data.repository.PlanParejaRepository.COOLDOWN_TOQUE_AMOR_MS
     var ahora by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(ultimoToqueMillis) {
@@ -680,7 +680,7 @@ private fun BotonLatidoAmorInteractivo(
     val transcurrido = (ahora - ultimoToqueMillis).coerceAtLeast(0L)
     val enCooldown = ultimoToqueMillis > 0L && transcurrido < cooldownMs
     val progreso = if (enCooldown) (transcurrido.toFloat() / cooldownMs.toFloat()).coerceIn(0f, 1f) else 1f
-    val minRestantes = if (enCooldown) ((cooldownMs - transcurrido) / 60_000L).coerceAtLeast(1) else 0L
+    val segRestantes = if (enCooldown) ((cooldownMs - transcurrido + 999L) / 1000L).coerceAtLeast(1) else 0L
 
     Box(
         modifier = Modifier
@@ -693,7 +693,7 @@ private fun BotonLatidoAmorInteractivo(
             ) {
                 if (enCooldown) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onMostrarMensaje("Recargando latido de amor... faltan $minRestantes min ⏳")
+                    onMostrarMensaje("Recargando latido de amor... faltan $segRestantes seg ⏳")
                 } else {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launch {
@@ -757,7 +757,7 @@ private fun BotonLatidoAmorInteractivo(
             )
             if (enCooldown) {
                 Text(
-                    text = "${minRestantes}m",
+                    text = "${segRestantes}s",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.accentAccessibleText,

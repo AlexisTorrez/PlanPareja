@@ -1271,8 +1271,8 @@ class PlanParejaRepository(private val context: Context? = null) {
         val ahora = System.currentTimeMillis()
         val transcurrido = ahora - _ultimoToqueEnviadoMillis.value
         if (transcurrido < COOLDOWN_TOQUE_AMOR_MS) {
-            val minRestantes = ((COOLDOWN_TOQUE_AMOR_MS - transcurrido) / 60_000L).coerceAtLeast(1)
-            error("Recargando latido... faltan $minRestantes min ⏳")
+            val segRestantes = ((COOLDOWN_TOQUE_AMOR_MS - transcurrido + 999L) / 1000L).coerceAtLeast(1)
+            error("Recargando latido... faltan $segRestantes seg ⏳")
         }
 
         if (sesion.esDemo) {
@@ -1342,7 +1342,7 @@ class PlanParejaRepository(private val context: Context? = null) {
     }
 
     companion object {
-        const val COOLDOWN_TOQUE_AMOR_MS = 60 * 60 * 1000L // 1 hora
+        const val COOLDOWN_TOQUE_AMOR_MS = 60 * 1000L // 1 minuto
     }
 }
 
