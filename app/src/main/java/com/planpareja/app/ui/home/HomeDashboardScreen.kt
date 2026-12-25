@@ -723,7 +723,7 @@ private fun BotonLatidoAmorInteractivo(
                 style = Stroke(width = strokeWidth)
             )
 
-            // Progreso de recarga (de 0° a 360° en 1 hora)
+            // Progreso de recarga (de 0° a 360° en 1 minuto)
             val colorProgreso = if (enCooldown) colors.accent else Color(0xFFE11D48)
             drawArc(
                 color = colorProgreso,

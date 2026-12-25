@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -242,7 +243,12 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     LaunchedEffect(Unit) {
         vm.toqueAmorRecibido.collect { toque ->
             latidoRecibidoAlerta = toque
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 160, 100, 220), -1))
             } else {
@@ -260,9 +266,11 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     var modalPelicula by rememberSaveable(stateSaver = ModalPelicula.Saver) { mutableStateOf(ModalPelicula.Ninguno) }
     var mostrandoPantallaCodigoCreado by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(feedback.mensaje) {
+    val haySheetAbierto = modalActivo is ModalSalidita.MarcarCompletada || modalPelicula != ModalPelicula.Ninguno
+
+    LaunchedEffect(feedback.mensaje, haySheetAbierto) {
         val msg = feedback.mensaje
-        if (!msg.isNullOrBlank()) {
+        if (!msg.isNullOrBlank() && !haySheetAbierto) {
             snackbarHostState.showSnackbar(msg)
             vm.limpiarMensaje()
         }
@@ -294,8 +302,13 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                 MarkCompletedSheet(
                     evento = salidita,
                     guardando = feedback.cargandoAccion,
-                    onDismiss = { modalActivo = ModalSalidita.Ninguno },
+                    errorMensaje = feedback.mensaje,
+                    onDismiss = {
+                        vm.limpiarMensaje()
+                        modalActivo = ModalSalidita.Ninguno
+                    },
                     onGuardarRecuerdo = { input ->
+                        vm.limpiarMensaje()
                         vm.marcarEventoCompletado(input) {
                             modalActivo = ModalSalidita.Ninguno
                             tabActual = TabPrincipal.RECUERDOS
@@ -352,8 +365,13 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
         ModalPelicula.Agregar -> {
             AddMovieSheet(
                 guardando = feedback.cargandoAccion,
-                onDismiss = { modalPelicula = ModalPelicula.Ninguno },
+                errorMensaje = feedback.mensaje,
+                onDismiss = {
+                    vm.limpiarMensaje()
+                    modalPelicula = ModalPelicula.Ninguno
+                },
                 onGuardar = { titulo, sinopsis, fotoBytes ->
+                    vm.limpiarMensaje()
                     vm.guardarPelicula(titulo, sinopsis, fotoBytes) { exito ->
                         if (exito) {
                             modalPelicula = ModalPelicula.Ninguno
@@ -368,8 +386,13 @@ private fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                 MarkMovieWatchedSheet(
                     pelicula = peli,
                     guardando = feedback.cargandoAccion,
-                    onDismiss = { modalPelicula = ModalPelicula.Ninguno },
+                    errorMensaje = feedback.mensaje,
+                    onDismiss = {
+                        vm.limpiarMensaje()
+                        modalPelicula = ModalPelicula.Ninguno
+                    },
                     onGuardar = { puntuacion, comentario, fechaVista ->
+                        vm.limpiarMensaje()
                         vm.marcarPeliculaVista(peli.id, puntuacion, comentario, fechaVista) { exito ->
                             if (exito) {
                                 modalPelicula = ModalPelicula.Ninguno

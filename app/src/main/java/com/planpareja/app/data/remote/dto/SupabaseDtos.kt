@@ -93,9 +93,9 @@ data class EventoUpdateDto(
 
 @Serializable
 data class EventoCompletarUpdateDto(
-    val estado: String = "completado",
+    val estado: String,
     val puntuacion: Int,
-    @SerialName("nota_recuerdo") val notaRecuerdo: String? = null,
+    @SerialName("nota_recuerdo") val notaRecuerdo: String?,
     val categoria: String
 )
 
@@ -138,15 +138,17 @@ data class CrearParejaRpcResponse(
 
 @Serializable
 data class UnirseParejaRpcResponse(
-    @SerialName("pareja_id") val parejaId: String
+    @SerialName("pareja_id") val parejaId: String? = null,
+    val error: String? = null
 )
 
 @Serializable
 data class PrevisualizarInvitacionRpcResponse(
-    @SerialName("pareja_id") val parejaId: String,
-    @SerialName("pareja_nombre") val parejaNombre: String,
-    @SerialName("creador_nombre") val creadorNombre: String,
-    @SerialName("creador_avatar_url") val creadorAvatarUrl: String? = null
+    @SerialName("pareja_id") val parejaId: String? = null,
+    @SerialName("pareja_nombre") val parejaNombre: String? = null,
+    @SerialName("creador_nombre") val creadorNombre: String? = null,
+    @SerialName("creador_avatar_url") val creadorAvatarUrl: String? = null,
+    val error: String? = null
 )
 
 @Serializable
@@ -183,10 +185,10 @@ data class PeliculaInsertDto(
 
 @Serializable
 data class PeliculaMarcarVistaDto(
-    @SerialName("es_vista") val esVista: Boolean = true,
+    @SerialName("es_vista") val esVista: Boolean,
     val puntuacion: Int,
-    @SerialName("comentario_resena") val comentarioResena: String? = null,
-    @SerialName("fecha_vista") val fechaVista: String? = null
+    @SerialName("comentario_resena") val comentarioResena: String?,
+    @SerialName("fecha_vista") val fechaVista: String?
 )
 
 @Serializable

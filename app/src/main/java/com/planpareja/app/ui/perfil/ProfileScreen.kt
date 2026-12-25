@@ -309,8 +309,7 @@ fun ProfileScreen(
     }
 
     // Diálogo confirmar desvinculación
-    if (miembroADesvincular != null) {
-        val target = miembroADesvincular!!
+    miembroADesvincular?.let { target ->
         val esAutoDesvinculacion = target.id == usuarioActual.id
 
         AlertDialog(

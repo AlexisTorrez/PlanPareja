@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AddMovieSheet(
     guardando: Boolean,
+    errorMensaje: String? = null,
     onDismiss: () -> Unit,
     onGuardar: (titulo: String, sinopsis: String?, fotoBytes: ByteArray?) -> Unit
 ) {
@@ -358,6 +359,22 @@ fun AddMovieSheet(
             )
 
             Spacer(modifier = Modifier.height(26.dp))
+
+            if (!errorMensaje.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             // Botón Guardar
             Button(

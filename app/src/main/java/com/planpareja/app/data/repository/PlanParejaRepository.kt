@@ -3,6 +3,7 @@ package com.planpareja.app.data.repository
 import android.content.Context
 import com.google.firebase.messaging.FirebaseMessaging
 import com.planpareja.app.core.network.SupabaseProvider
+import com.planpareja.app.core.util.ImageValidator
 import com.planpareja.app.data.remote.dto.CrearParejaRpcResponse
 import com.planpareja.app.data.remote.dto.DesvincularMiembroRpcResponse
 import com.planpareja.app.data.remote.dto.EventoCompletarUpdateDto
@@ -43,10 +44,14 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperation
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcast
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -108,7 +113,16 @@ class PlanParejaRepository(private val context: Context? = null) {
     private var canalRealtimeLatidos: RealtimeChannel? = null
     private var jobRealtimeLatidos: Job? = null
     private var parejaIdSuscriptaLatidos: String? = null
+    private var canalRealtimeCambios: RealtimeChannel? = null
+    private var jobRealtimeCambios: Job? = null
+    private var parejaIdSuscriptaCambios: String? = null
     private var enModoDemo: Boolean = false
+
+    private fun estaEnModoDemo(): Boolean = when (val s = _estadoSesion.value) {
+        is EstadoSesionApp.SinPareja -> s.esDemo
+        is EstadoSesionApp.ConPareja -> s.esDemo
+        else -> enModoDemo
+    }
 
     init {
         if (client == null) {
@@ -127,6 +141,7 @@ class PlanParejaRepository(private val context: Context? = null) {
                         is SessionStatus.NotAuthenticated,
                         is SessionStatus.RefreshFailure -> {
                             desuscribirCanalLatidos()
+                            desuscribirCanalCambiosPareja()
                             _eventos.value = emptyList()
                             _peliculas.value = emptyList()
                             _ultimoToqueEnviadoMillis.value = 0L
@@ -181,13 +196,14 @@ class PlanParejaRepository(private val context: Context? = null) {
 
     suspend fun cerrarSesion() {
         desuscribirCanalLatidos()
+        desuscribirCanalCambiosPareja()
         val usuarioActualId = when (val s = _estadoSesion.value) {
             is EstadoSesionApp.ConPareja -> s.usuario.id
             is EstadoSesionApp.SinPareja -> s.usuario.id
             else -> null
         }
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             enModoDemo = false
             _eventos.value = emptyList()
             _peliculas.value = emptyList()
@@ -217,7 +233,7 @@ class PlanParejaRepository(private val context: Context? = null) {
     // =========================================================================
 
     suspend fun refrescarTodo() {
-        if (enModoDemo) return
+        if (estaEnModoDemo()) return
         refrescarContextoRemoto()
     }
 
@@ -226,6 +242,7 @@ class PlanParejaRepository(private val context: Context? = null) {
             val supabase = client ?: return
             val authUser = supabase.auth.currentUserOrNull() ?: run {
                 desuscribirCanalLatidos()
+                desuscribirCanalCambiosPareja()
                 _estadoSesion.value = EstadoSesionApp.NoAutenticado
                 return
             }
@@ -338,8 +355,9 @@ class PlanParejaRepository(private val context: Context? = null) {
             )
 
             cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
-            cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles)
+            runCatching { cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles) }
             suscribirCanalLatidos(parejaInfo.id, perfil.id)
+            suscribirCanalCambiosPareja(parejaInfo.id)
             cargarUltimoToqueRemoto(parejaInfo.id, perfil.id)
         }
     }
@@ -357,6 +375,28 @@ class PlanParejaRepository(private val context: Context? = null) {
             }
         }
         return if (limpio.startsWith("http://", true) || limpio.startsWith("https://", true)) null else limpio
+    }
+
+    private suspend fun subirImagenEventosMedia(
+        supabase: SupabaseClient,
+        ruta: String,
+        bytes: ByteArray
+    ) {
+        ImageValidator.validarImagen(bytes)
+        supabase.storage.from("eventos-media").upload(path = ruta, data = bytes) {
+            upsert = false
+        }
+    }
+
+    private suspend fun eliminarImagenesStorage(
+        supabase: SupabaseClient,
+        rutas: List<String?>
+    ) {
+        val limpias = rutas.mapNotNull { extraerRutaStorage(it) }.distinct()
+        if (limpias.isEmpty()) return
+        runCatching {
+            supabase.storage.from("eventos-media").delete(limpias)
+        }
     }
 
     private suspend fun resolverUrlImagenPrivada(valor: String?): String? {
@@ -418,7 +458,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         fechaInicioRelacion: LocalDate
     ): Result<InvitacionActiva> = runCatching {
         val actual = _estadoSesion.value
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             val usuario = (actual as? EstadoSesionApp.SinPareja)?.usuario
                 ?: UsuarioPerfil("demo-user-1", "demo@planpareja.app", "Vos")
             val inv = InvitacionActiva(
@@ -458,7 +498,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val limpio = codigo.uppercase().replace(Regex("[^A-Z0-9]"), "")
         require(limpio.length >= 6) { "Ingresá un código válido de invitación." }
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             return@runCatching PrevisualizacionPareja(
                 parejaId = "demo-pareja-1",
                 parejaNombre = "Sofía & Mateo",
@@ -474,10 +514,12 @@ class PlanParejaRepository(private val context: Context? = null) {
             }
         ).decodeAs<PrevisualizarInvitacionRpcResponse>()
 
+        res.error?.let { error(it) }
+
         PrevisualizacionPareja(
-            parejaId = res.parejaId,
-            parejaNombre = res.parejaNombre,
-            creadorNombre = res.creadorNombre,
+            parejaId = res.parejaId ?: error("Respuesta inválida del servidor"),
+            parejaNombre = res.parejaNombre ?: error("Respuesta inválida del servidor"),
+            creadorNombre = res.creadorNombre ?: error("Respuesta inválida del servidor"),
             creadorAvatarUrl = res.creadorAvatarUrl
         )
     }
@@ -486,18 +528,20 @@ class PlanParejaRepository(private val context: Context? = null) {
         val limpio = codigo.uppercase().replace(Regex("[^A-Z0-9]"), "")
         require(limpio.length >= 6) { "Ingresá un código válido de invitación." }
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             iniciarModoDemo(saltarDirectoAPareja = true)
             return@runCatching
         }
 
         val supabase = client ?: error("Falta configurar SUPABASE_URL en local.properties")
-        supabase.postgrest.rpc(
+        val res = supabase.postgrest.rpc(
             function = "unirse_con_codigo",
             parameters = buildJsonObject {
                 put("p_codigo", limpio)
             }
         ).decodeAs<UnirseParejaRpcResponse>()
+
+        res.error?.let { error(it) }
 
         refrescarContextoRemoto()
     }
@@ -506,7 +550,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay una pareja activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             val nuevoCodigo = InvitacionActiva(
                 codigo = "AMOR2026",
                 expiraEn = ZonedDateTime.now().plusHours(48)
@@ -540,7 +584,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay una pareja activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             _eventos.value = emptyList()
             _estadoSesion.value = EstadoSesionApp.SinPareja(
                 usuario = sesion.usuario,
@@ -550,6 +594,11 @@ class PlanParejaRepository(private val context: Context? = null) {
         }
 
         val supabase = client ?: error("Supabase no configurado")
+        runCatching {
+            val archivos = supabase.storage.from("eventos-media").list(prefix = sesion.pareja.id)
+                .mapNotNull { item -> item.name.takeIf { it.isNotBlank() }?.let { "${sesion.pareja.id}/$it" } }
+            eliminarImagenesStorage(supabase, archivos)
+        }
         supabase.postgrest.rpc(
             function = "eliminar_pareja",
             parameters = buildJsonObject {
@@ -570,7 +619,7 @@ class PlanParejaRepository(private val context: Context? = null) {
 
         val nombreLimpio = nuevoNombre.trim().ifEmpty { usuario.nombre }
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             val actualizado = usuario.copy(nombre = nombreLimpio)
             when (actual) {
                 is EstadoSesionApp.SinPareja -> {
@@ -605,7 +654,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay una pareja activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             val nuevo = InvitacionActiva(
                 codigo = UUID.randomUUID().toString().replace("-", "").take(8).uppercase(),
                 expiraEn = ZonedDateTime.now().plusHours(48)
@@ -635,7 +684,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay pareja activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             _estadoSesion.value = sesion.copy(
                 pareja = sesion.pareja.copy(
                     nombre = nuevoNombre.trim().ifEmpty { sesion.pareja.nombre },
@@ -671,7 +720,7 @@ class PlanParejaRepository(private val context: Context? = null) {
             EstadoEvento.PROPUESTA
         }
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             val idEvento = input.eventoEditarId ?: UUID.randomUUID().toString()
             val nuevo = Evento(
                 id = idEvento,
@@ -704,10 +753,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         var portadaFinalUrl = extraerRutaStorage(input.portadaExistenteUrl) ?: input.portadaExistenteUrl
         if (input.nuevaPortadaBytes != null) {
             val ruta = "${sesion.pareja.id}/portada_${UUID.randomUUID()}.jpg"
-            val bucket = supabase.storage.from("eventos-media")
-            bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
-                upsert = true
-            }
+            subirImagenEventosMedia(supabase, ruta, input.nuevaPortadaBytes)
             portadaFinalUrl = ruta
         }
 
@@ -757,7 +803,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("Sin sesión activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             _eventos.value = _eventos.value.map {
                 if (it.id == eventoId) it.copy(estado = EstadoEvento.CONFIRMADO) else it
             }
@@ -777,7 +823,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("Sin sesión activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             _eventos.value = _eventos.value.map { ev ->
                 if (ev.id == input.eventoId) {
                     ev.copy(
@@ -806,10 +852,9 @@ class PlanParejaRepository(private val context: Context? = null) {
         }
 
         if (input.nuevasFotosBytes.isNotEmpty()) {
-            val bucket = supabase.storage.from("eventos-media")
             val nuevasFilas = input.nuevasFotosBytes.map { bytes ->
                 val ruta = "${sesion.pareja.id}/recuerdo_${input.eventoId}_${UUID.randomUUID()}.jpg"
-                bucket.upload(path = ruta, data = bytes) { upsert = true }
+                subirImagenEventosMedia(supabase, ruta, bytes)
                 EventoFotoDto(
                     eventoId = input.eventoId,
                     subidoPor = sesion.usuario.id,
@@ -827,15 +872,23 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("Sin sesión activa")
 
-        if (enModoDemo) {
+        if (estaEnModoDemo()) {
             _eventos.value = _eventos.value.filterNot { it.id == eventoId }
             return@runCatching
         }
 
         val supabase = client ?: error("Supabase no configurado")
+        val eventoActual = _eventos.value.firstOrNull { it.id == eventoId }
+        val rutasABorrar = buildList {
+            add(eventoActual?.portadaUrl)
+            eventoActual?.fotosRecuerdo?.forEach { foto ->
+                add(foto.storagePath.ifBlank { foto.urlPublica })
+            }
+        }
         supabase.from("eventos").delete {
             filter { eq("id", eventoId) }
         }
+        eliminarImagenesStorage(supabase, rutasABorrar)
         cargarEventosDePareja(sesion.pareja.id, sesion.pareja.miembros)
     }
 
@@ -1003,14 +1056,12 @@ class PlanParejaRepository(private val context: Context? = null) {
         val supabase = client ?: return
         val mapaNombres = miembros.associate { it.id to it.nombre }
 
-        val peliculasDto = runCatching {
-            supabase.from("peliculas")
-                .select {
-                    filter { eq("pareja_id", parejaId) }
-                    order("creado_en", Order.DESCENDING)
-                }
-                .decodeList<PeliculaDto>()
-        }.getOrDefault(emptyList())
+        val peliculasDto = supabase.from("peliculas")
+            .select {
+                filter { eq("pareja_id", parejaId) }
+                order("creado_en", Order.DESCENDING)
+            }
+            .decodeList<PeliculaDto>()
 
         _peliculas.value = peliculasDto.map { dto ->
             val pelicula = dto.toDomain(nombreCreador = mapaNombres[dto.creadoPor] ?: "Compañero/a")
@@ -1022,7 +1073,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay una sesión activa de pareja")
 
-        if (sesion.esDemo) {
+        if (estaEnModoDemo()) {
             val nueva = Pelicula(
                 id = "peli-demo-${UUID.randomUUID()}",
                 parejaId = sesion.pareja.id,
@@ -1042,10 +1093,7 @@ class PlanParejaRepository(private val context: Context? = null) {
         var portadaUrl: String? = null
         if (input.nuevaPortadaBytes != null) {
             val ruta = "${sesion.pareja.id}/pelicula_${UUID.randomUUID()}.jpg"
-            val bucket = supabase.storage.from("eventos-media")
-            bucket.upload(path = ruta, data = input.nuevaPortadaBytes) {
-                upsert = true
-            }
+            subirImagenEventosMedia(supabase, ruta, input.nuevaPortadaBytes)
             portadaUrl = ruta
         }
 
@@ -1072,7 +1120,7 @@ class PlanParejaRepository(private val context: Context? = null) {
 
         val puntajeValido = puntuacion.coerceIn(1, 5)
 
-        if (sesion.esDemo) {
+        if (estaEnModoDemo()) {
             _peliculas.value = _peliculas.value.map { peli ->
                 if (peli.id == peliculaId) {
                     peli.copy(
@@ -1106,18 +1154,20 @@ class PlanParejaRepository(private val context: Context? = null) {
         val sesion = _estadoSesion.value as? EstadoSesionApp.ConPareja
             ?: error("No hay una sesión activa de pareja")
 
-        if (sesion.esDemo) {
+        if (estaEnModoDemo()) {
             _peliculas.value = _peliculas.value.filterNot { it.id == peliculaId }
             return@runCatching
         }
 
         val supabase = client ?: error("Supabase no configurado")
+        val portadaABorrar = _peliculas.value.firstOrNull { it.id == peliculaId }?.fotoPortadaUrl
         supabase.from("peliculas").delete {
             filter {
                 eq("id", peliculaId)
                 eq("pareja_id", sesion.pareja.id)
             }
         }
+        eliminarImagenesStorage(supabase, listOf(portadaABorrar))
         cargarPeliculasDePareja(sesion.pareja.id, sesion.pareja.miembros)
     }
 
@@ -1200,6 +1250,83 @@ class PlanParejaRepository(private val context: Context? = null) {
             ?.apply()
     }
 
+    private suspend fun desuscribirCanalCambiosPareja() {
+        jobRealtimeCambios?.cancel()
+        jobRealtimeCambios = null
+        parejaIdSuscriptaCambios = null
+        val canal = canalRealtimeCambios
+        canalRealtimeCambios = null
+        if (canal != null) {
+            runCatching { canal.unsubscribe() }
+            runCatching { client?.realtime?.removeChannel(canal) }
+        }
+    }
+
+    private suspend fun suscribirCanalCambiosPareja(parejaId: String) {
+        val supabase = client ?: return
+        if (parejaIdSuscriptaCambios == parejaId && jobRealtimeCambios?.isActive == true) {
+            return
+        }
+        runCatching {
+            desuscribirCanalCambiosPareja()
+            val canal = supabase.channel("pareja_cambios_$parejaId")
+            canalRealtimeCambios = canal
+            parejaIdSuscriptaCambios = parejaId
+
+            val flujoEventos = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "eventos"
+                filter(FilterOperation("pareja_id", FilterOperator.EQ, parejaId))
+            }
+            val flujoEventoFotos = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "evento_fotos"
+            }
+            val flujoPeliculas = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "peliculas"
+                filter(FilterOperation("pareja_id", FilterOperator.EQ, parejaId))
+            }
+            val flujoMiembros = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "pareja_miembros"
+                filter(FilterOperation("pareja_id", FilterOperator.EQ, parejaId))
+            }
+
+            jobRealtimeCambios = scope.launch {
+                launch {
+                    flujoEventos.collect {
+                        val actual = _estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
+                        if (actual.pareja.id == parejaId && !actual.esDemo) {
+                            runCatching { cargarEventosDePareja(parejaId, actual.pareja.miembros) }
+                        }
+                    }
+                }
+                launch {
+                    flujoEventoFotos.collect {
+                        val actual = _estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
+                        if (actual.pareja.id == parejaId && !actual.esDemo) {
+                            runCatching { cargarEventosDePareja(parejaId, actual.pareja.miembros) }
+                        }
+                    }
+                }
+                launch {
+                    flujoPeliculas.collect {
+                        val actual = _estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
+                        if (actual.pareja.id == parejaId && !actual.esDemo) {
+                            runCatching { cargarPeliculasDePareja(parejaId, actual.pareja.miembros) }
+                        }
+                    }
+                }
+                launch {
+                    flujoMiembros.collect {
+                        val actual = _estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
+                        if (actual.pareja.id == parejaId && !actual.esDemo) {
+                            refrescarContextoRemoto()
+                        }
+                    }
+                }
+            }
+            canal.subscribe()
+        }
+    }
+
     private suspend fun desuscribirCanalLatidos() {
         jobRealtimeLatidos?.cancel()
         jobRealtimeLatidos = null
@@ -1275,7 +1402,7 @@ class PlanParejaRepository(private val context: Context? = null) {
             error("Recargando latido... faltan $segRestantes seg ⏳")
         }
 
-        if (sesion.esDemo) {
+        if (estaEnModoDemo()) {
             _ultimoToqueEnviadoMillis.value = ahora
             // En demo, simulamos que la pareja responde con un latido a los 3 segundos
             scope.launch {
@@ -1312,7 +1439,7 @@ class PlanParejaRepository(private val context: Context? = null) {
     }
 
     fun sincronizarFcmToken(usuarioId: String) {
-        if (enModoDemo) return
+        if (estaEnModoDemo()) return
         try {
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { token ->
@@ -1328,7 +1455,7 @@ class PlanParejaRepository(private val context: Context? = null) {
     }
 
     suspend fun actualizarFcmToken(token: String, usuarioId: String? = null): Result<Unit> = runCatching {
-        if (enModoDemo) return@runCatching
+        if (estaEnModoDemo()) return@runCatching
         val supabase = client ?: return@runCatching
         val uid = usuarioId ?: when (val s = _estadoSesion.value) {
             is EstadoSesionApp.ConPareja -> s.usuario.id

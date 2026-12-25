@@ -59,6 +59,7 @@ import java.util.Locale
 fun MarkMovieWatchedSheet(
     pelicula: Pelicula,
     guardando: Boolean,
+    errorMensaje: String? = null,
     onDismiss: () -> Unit,
     onGuardar: (puntuacion: Int, comentario: String?, fechaVista: LocalDate) -> Unit
 ) {
@@ -255,6 +256,22 @@ fun MarkMovieWatchedSheet(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            if (!errorMensaje.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             // Botones de acción
             Button(

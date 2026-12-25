@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.planpareja.app.core.util.AlmanaqueHelper
 import com.planpareja.app.core.util.CeldaAlmanaque
+import com.planpareja.app.core.util.ErrorMapper
 import com.planpareja.app.core.util.FiltroEventos
 import com.planpareja.app.data.repository.EstadoSesionApp
 import com.planpareja.app.data.repository.PlanParejaRepository
@@ -156,7 +157,7 @@ class PlanParejaViewModel(
                     _feedback.update { it.copy(mensaje = "¡Latido de amor enviado a tu pareja! ❤️") }
                 }
                 .onFailure { err ->
-                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo enviar el latido") }
+                    reportarError(err, "No se pudo enviar el latido")
                 }
         }
     }
@@ -230,12 +231,7 @@ class PlanParejaViewModel(
                     onCreada(inv)
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(
-                            cargandoAccion = false,
-                            mensaje = err.message ?: "No se pudo crear la pareja"
-                        )
-                    }
+                    reportarError(err, "No se pudo crear la pareja", detenerCarga = true)
                 }
         }
     }
@@ -251,12 +247,7 @@ class PlanParejaViewModel(
                     onExito()
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(
-                            cargandoAccion = false,
-                            mensaje = err.message ?: "Código inválido o vencido"
-                        )
-                    }
+                    reportarError(err, "Código inválido o vencido", detenerCarga = true)
                 }
         }
     }
@@ -270,12 +261,7 @@ class PlanParejaViewModel(
                     onResultado(prev)
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(
-                            cargandoAccion = false,
-                            mensaje = err.message ?: "Código inválido o vencido"
-                        )
-                    }
+                    reportarError(err, "Código inválido o vencido", detenerCarga = true)
                 }
         }
     }
@@ -293,12 +279,7 @@ class PlanParejaViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(
-                            cargandoAccion = false,
-                            mensaje = err.message ?: "No se pudo desvincular al miembro"
-                        )
-                    }
+                    reportarError(err, "No se pudo desvincular al miembro", detenerCarga = true)
                 }
         }
     }
@@ -317,12 +298,7 @@ class PlanParejaViewModel(
                     onEliminada()
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(
-                            cargandoAccion = false,
-                            mensaje = err.message ?: "No se pudo eliminar la pareja"
-                        )
-                    }
+                    reportarError(err, "No se pudo eliminar la pareja", detenerCarga = true)
                 }
         }
     }
@@ -337,9 +313,7 @@ class PlanParejaViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(cargandoAccion = false, mensaje = err.message ?: "Error al actualizar")
-                    }
+                    reportarError(err, "Error al actualizar", detenerCarga = true)
                 }
         }
     }
@@ -358,9 +332,7 @@ class PlanParejaViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(cargandoAccion = false, mensaje = err.message ?: "Error al regenerar")
-                    }
+                    reportarError(err, "Error al regenerar", detenerCarga = true)
                 }
         }
     }
@@ -375,9 +347,7 @@ class PlanParejaViewModel(
                     }
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(cargandoAccion = false, mensaje = err.message ?: "No se pudo guardar")
-                    }
+                    reportarError(err, "No se pudo guardar", detenerCarga = true)
                 }
         }
     }
@@ -396,9 +366,7 @@ class PlanParejaViewModel(
                     onGuardado()
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(cargandoAccion = false, mensaje = err.message ?: "Error al guardar el plan")
-                    }
+                    reportarError(err, "Error al guardar el plan", detenerCarga = true)
                 }
         }
     }
@@ -410,7 +378,7 @@ class PlanParejaViewModel(
                     _feedback.update { it.copy(mensaje = "¡Salidita confirmada!") }
                 }
                 .onFailure { err ->
-                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo confirmar") }
+                    reportarError(err, "No se pudo confirmar")
                 }
         }
     }
@@ -426,9 +394,7 @@ class PlanParejaViewModel(
                     onCompletado()
                 }
                 .onFailure { err ->
-                    _feedback.update {
-                        it.copy(cargandoAccion = false, mensaje = err.message ?: "Error al guardar recuerdo")
-                    }
+                    reportarError(err, "Error al guardar recuerdo", detenerCarga = true)
                 }
         }
     }
@@ -440,7 +406,7 @@ class PlanParejaViewModel(
                     _feedback.update { it.copy(mensaje = "Salidita eliminada") }
                 }
                 .onFailure { err ->
-                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo eliminar la salidita") }
+                    reportarError(err, "No se pudo eliminar la salidita")
                 }
         }
     }
@@ -459,10 +425,18 @@ class PlanParejaViewModel(
                 nuevaPortadaBytes = fotoBytes
             )
             val res = repository.guardarPelicula(input)
+            val mensaje = if (res.isSuccess) {
+                "Película agregada a la lista 🎬"
+            } else {
+                val err = res.exceptionOrNull()
+                if (err != null) ErrorMapper.registrarSiDebug("PlanParejaVM", err)
+                err?.let { ErrorMapper.mensajeAmigable(it, "No se pudo guardar la película") }
+                    ?: "No se pudo guardar la película"
+            }
             _feedback.update {
                 it.copy(
                     cargandoAccion = false,
-                    mensaje = if (res.isSuccess) "Película agregada a la lista 🎬" else "No se pudo guardar la película"
+                    mensaje = mensaje
                 )
             }
             onCompletado(res.isSuccess)
@@ -484,10 +458,18 @@ class PlanParejaViewModel(
                 comentario = comentario,
                 fechaVista = fechaVista
             )
+            val mensaje = if (res.isSuccess) {
+                "¡Película marcada como vista! 🍿"
+            } else {
+                val err = res.exceptionOrNull()
+                if (err != null) ErrorMapper.registrarSiDebug("PlanParejaVM", err)
+                err?.let { ErrorMapper.mensajeAmigable(it, "No se pudo actualizar la película") }
+                    ?: "No se pudo actualizar la película"
+            }
             _feedback.update {
                 it.copy(
                     cargandoAccion = false,
-                    mensaje = if (res.isSuccess) "¡Película marcada como vista! 🍿" else "No se pudo actualizar la película"
+                    mensaje = mensaje
                 )
             }
             onCompletado(res.isSuccess)
@@ -501,8 +483,17 @@ class PlanParejaViewModel(
                     _feedback.update { it.copy(mensaje = "Película eliminada") }
                 }
                 .onFailure { err ->
-                    _feedback.update { it.copy(mensaje = err.message ?: "No se pudo eliminar la película") }
+                    reportarError(err, "No se pudo eliminar la película")
                 }
+        }
+    }
+
+    private fun reportarError(err: Throwable, fallback: String, detenerCarga: Boolean = false) {
+        ErrorMapper.registrarSiDebug("PlanParejaVM", err)
+        val amigable = ErrorMapper.mensajeAmigable(err, fallback)
+        _feedback.update {
+            if (detenerCarga) it.copy(cargandoAccion = false, mensaje = amigable)
+            else it.copy(mensaje = amigable)
         }
     }
 

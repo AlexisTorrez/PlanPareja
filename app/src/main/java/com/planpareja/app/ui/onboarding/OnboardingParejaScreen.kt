@@ -101,8 +101,7 @@ fun OnboardingParejaScreen(
         DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-AR"))
     }
 
-    if (previsualizacionPendiente != null) {
-        val prev = previsualizacionPendiente!!
+    previsualizacionPendiente?.let { prev ->
         AlertDialog(
             onDismissRequest = { previsualizacionPendiente = null },
             title = { Text("Confirmar unión") },

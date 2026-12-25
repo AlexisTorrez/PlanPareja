@@ -2,9 +2,15 @@ package com.planpareja.app
 
 import com.planpareja.app.core.util.AlmanaqueHelper
 import com.planpareja.app.core.util.AniversarioCalculator
+import com.planpareja.app.core.util.ErrorMapper
 import com.planpareja.app.core.util.FiltroEventos
+import com.planpareja.app.core.util.ImageValidator
+import com.planpareja.app.data.remote.dto.EventoCompletarUpdateDto
+import com.planpareja.app.data.remote.dto.PeliculaMarcarVistaDto
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -127,6 +133,57 @@ class PlanParejaLogicTest {
         )
         assertEquals(1, conFecha.size)
         assertEquals("pasado", conFecha.first().id)
+    }
+
+    @Test
+    fun `serializa estado y es_vista incluso con encodeDefaults en false`() {
+        val json = Json { ignoreUnknownKeys = true }
+
+        val eventoDto = EventoCompletarUpdateDto(
+            estado = "completado",
+            puntuacion = 5,
+            notaRecuerdo = null,
+            categoria = "Cita"
+        )
+        val eventoJson = json.encodeToString(eventoDto)
+        assertTrue(eventoJson.contains("\"estado\":\"completado\""))
+        assertTrue(eventoJson.contains("\"nota_recuerdo\":null"))
+
+        val peliDto = PeliculaMarcarVistaDto(
+            esVista = true,
+            puntuacion = 4,
+            comentarioResena = null,
+            fechaVista = "2026-12-22"
+        )
+        val peliJson = json.encodeToString(peliDto)
+        assertTrue(peliJson.contains("\"es_vista\":true"))
+        assertTrue(peliJson.contains("\"comentario_resena\":null"))
+    }
+
+    @Test
+    fun `oculta detalles tecnicos en ErrorMapper y conserva validaciones de dominio`() {
+        val dbError = IllegalStateException("new row violates row-level security policy for relation \"eventos\" (https://xyz.supabase.co)")
+        assertEquals(
+            "Error al guardar",
+            ErrorMapper.mensajeAmigable(dbError, "Error al guardar")
+        )
+
+        val dominioError = IllegalArgumentException("El código es inválido, ya fue utilizado o expiró.")
+        assertEquals(
+            "El código es inválido, ya fue utilizado o expiró.",
+            ErrorMapper.mensajeAmigable(dominioError, "Error genérico")
+        )
+    }
+
+    @Test
+    fun `valida formato y tamano de imagen antes de subir`() {
+        val jpegValido = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        ImageValidator.validarImagen(jpegValido)
+
+        val pngValido = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        ImageValidator.validarImagen(pngValido)
+
+        assertFalse(ImageValidator.esFormatoPermitido("hola mundo".toByteArray()))
     }
 }
 
