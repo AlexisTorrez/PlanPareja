@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const FIREBASE_PROJECT_ID = "planamor-735f4";
+const FIREBASE_PROJECT_ID_ENV = Deno.env.get("FIREBASE_PROJECT_ID");
 
 // Service account JSON guardado en los Secrets de Supabase como FIREBASE_SERVICE_ACCOUNT
 const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
@@ -66,10 +66,17 @@ serve(async (req) => {
     // 3. Enviar Push Notification vía Firebase Cloud Messaging v1
     if (FIREBASE_SERVICE_ACCOUNT) {
       const serviceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
+      const firebaseProjectId = FIREBASE_PROJECT_ID_ENV || serviceAccount.project_id;
+      if (!firebaseProjectId) {
+        return new Response(
+          JSON.stringify({ error: "Falta FIREBASE_PROJECT_ID en variables de entorno o en FIREBASE_SERVICE_ACCOUNT" }),
+          { status: 500, headers: { "Content-Type": "application/json" } }
+        );
+      }
       const accessToken = await getAccessToken(serviceAccount);
 
       const fcmResponse = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`,
+        `https://fcm.googleapis.com/v1/projects/${firebaseProjectId}/messages:send`,
         {
           method: "POST",
           headers: {
