@@ -37,8 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.planpareja.app.R
 import com.planpareja.app.core.util.CeldaAlmanaque
 import com.planpareja.app.core.util.FiltroEventos
 import com.planpareja.app.domain.model.Evento
@@ -95,7 +97,7 @@ fun EventsCalendarScreen(
                             color = colors.accentAccessibleText
                         )
                         Text(
-                            text = "Nuestras Saliditas",
+                            text = stringResource(R.string.events_title),
                             style = MaterialTheme.typography.headlineLarge,
                             color = colors.textPrimary
                         )
@@ -115,7 +117,7 @@ fun EventsCalendarScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Text(
-                                    text = "Hoy",
+                                    text = stringResource(R.string.events_today),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = colors.accentAccessibleText
                                 )
@@ -128,17 +130,17 @@ fun EventsCalendarScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FiltroChipSaliditas(
-                        texto = "Próximos",
+                        texto = stringResource(R.string.events_filter_upcoming),
                         seleccionado = filtroActual == FiltroEventos.PROXIMOS,
                         onClick = { onCambiarFiltro(FiltroEventos.PROXIMOS) }
                     )
                     FiltroChipSaliditas(
-                        texto = "Propuestas",
+                        texto = stringResource(R.string.events_filter_proposals),
                         seleccionado = filtroActual == FiltroEventos.PROPUESTAS,
                         onClick = { onCambiarFiltro(FiltroEventos.PROPUESTAS) }
                     )
                     FiltroChipSaliditas(
-                        texto = "Confirmados",
+                        texto = stringResource(R.string.events_filter_confirmed),
                         seleccionado = filtroActual == FiltroEventos.CONFIRMADOS,
                         onClick = { onCambiarFiltro(FiltroEventos.CONFIRMADOS) }
                     )
@@ -196,7 +198,7 @@ fun EventsCalendarScreen(
                     if (fechaSeleccionada != null) {
                         TextButton(onClick = { onSeleccionarFecha(fechaSeleccionada) }) {
                             Text(
-                                text = "Ver todos",
+                                text = stringResource(R.string.events_see_all),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.accentAccessibleText
                             )

@@ -1,5 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PlanPareja</string>
-</resources>
 
+    <!-- Navegación inferior -->
+    <string name="tab_inicio">Inicio</string>
+    <string name="tab_saliditas">Saliditas</string>
+    <string name="tab_pelis">Pelis</string>
+    <string name="tab_recuerdos">Recuerdos</string>
+    <string name="tab_perfil">Perfil</string>
+
+    <!-- Acciones comunes -->
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_saving">Guardando…</string>
+    <string name="action_choose">Elegir</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_see_all">Ver todas</string>
+    <string name="action_logout">Cerrar sesión</string>
+
+    <!-- Login -->
+    <string name="login_headline">Ningún plan juntos\nvuelve a quedar en el aire</string>
+    <string name="login_subtitle">Guarden ferias, paseos y salidas que ven en redes, celebren sus aniversarios y armen su álbum compartido.</string>
+    <string name="login_benefit_1_title">Nuestra Historia</string>
+    <string name="login_benefit_1_desc">Contador de días juntos, próximo mesaniversario y aniversario.</string>
+    <string name="login_benefit_2_title">Almanaque Compartido</string>
+    <string name="login_benefit_2_desc">Fechas redondeadas, costos o planes Free, ubicación en Maps y link al post.</string>
+    <string name="login_benefit_3_title">Álbum de Recuerdos</string>
+    <string name="login_benefit_3_desc">Califiquen sus saliditas completadas y guarden fotos y anécdotas.</string>
+    <string name="login_demo_couple">Explorar Modo Demo (con pareja)</string>
+    <string name="login_demo_onboarding">Probar flujo de bienvenida (Onboarding)</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">BIENVENIDA/O, %1$s</string>
+    <string name="onboarding_title">Conectá tu espacio en pareja</string>
+    <string name="onboarding_subtitle">Creá el espacio de ustedes para generar un código de invitación o ingresá el código que te pasó tu pareja.</string>
+    <string name="onboarding_tab_create">Crear pareja</string>
+    <string name="onboarding_tab_join">Unirme con código</string>
+    <string name="onboarding_couple_name_label">Nombre de la pareja</string>
+    <string name="onboarding_couple_name_placeholder">Ej: Sofía &amp; Mateo</string>
+    <string name="onboarding_couple_name_error">Ingresá un nombre para su espacio</string>
+    <string name="onboarding_start_date_question">¿Cuándo empezaron a salir?</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_demo_badge">Modo Vista Demo</string>
+    <string name="home_our_story">NUESTRA HISTORIA</string>
+    <string name="home_total_days">Días totales juntos</string>
+    <string name="home_next_date">Próxima salidita</string>
+    <string name="home_empty_title">Todavía no hay saliditas agendadas</string>
+    <string name="home_empty_subtitle">Tocá para guardar el próximo plan juntos</string>
+
+    <!-- Saliditas / Calendario -->
+    <string name="events_title">Nuestras Saliditas</string>
+    <string name="events_today">Hoy</string>
+    <string name="events_filter_upcoming">Próximos</string>
+    <string name="events_filter_proposals">Propuestas</string>
+    <string name="events_filter_confirmed">Confirmados</string>
+    <string name="events_see_all">Ver todos</string>
+    <string name="events_confirm_proposal_cta">¡Me copa, confirmar!</string>
+    <string name="events_mark_completed_cta">Marcar completada</string>
+
+    <!-- Pelis -->
+    <string name="movies_eyebrow">CINE EN PAREJA</string>
+    <string name="movies_title_todo">¿Qué vemos hoy?</string>
+    <string name="movies_title_watched">Nuestras pelis vistas</string>
+
+    <!-- Recuerdos -->
+    <string name="memories_eyebrow">ÁLBUM DIGITAL</string>
+    <string name="memories_title">Recuerdos</string>
+    <string name="memories_saved_label">Momentos guardados</string>
+
+    <!-- Perfil -->
+    <string name="profile_eyebrow">AJUSTES Y COMUNIDAD</string>
+    <string name="profile_title">Mi Perfil</string>
+    <string name="profile_unlink_self_title">Salir de la pareja</string>
+    <string name="profile_unlink_self_body">¿Querés salir de \"%1$s\"? Vas a dejar de ver las saliditas compartidas, pero tu cuenta personal seguirá intacta.</string>
+    <string name="profile_unlink_other_title">Desvincular a %1$s</string>
+    <string name="profile_unlink_other_body">Se desvinculará a %1$s (%2$s) y se generará un nuevo código privado por si querés invitar a alguien más.</string>
+    <string name="profile_delete_couple_title">¿Eliminar la pareja definitivamente?</string>
+    <string name="profile_delete_couple_body">Esta acción no se puede deshacer: se eliminará \"%1$s\" junto con todas las saliditas, fotos y recuerdos compartidos.</string>
+    <string name="profile_version_format">PlanPareja · v%1$s</string>
+</resources>

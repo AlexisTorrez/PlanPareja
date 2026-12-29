@@ -56,7 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import com.planpareja.app.R
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -83,14 +85,14 @@ import com.planpareja.app.ui.perfil.ProfileScreen
 import com.planpareja.app.ui.theme.PlanParejaTheme
 
 private enum class TabPrincipal(
-    val titulo: String,
+    val tituloRes: Int,
     val icono: ImageVector
 ) {
-    INICIO("Inicio", Icons.Outlined.Home),
-    EVENTOS("Saliditas", Icons.Outlined.CalendarMonth),
-    PELIS("Pelis", Icons.Outlined.Theaters),
-    RECUERDOS("Recuerdos", Icons.Outlined.PhotoLibrary),
-    PERFIL("Perfil", Icons.Outlined.Person)
+    INICIO(R.string.tab_inicio, Icons.Outlined.Home),
+    EVENTOS(R.string.tab_saliditas, Icons.Outlined.CalendarMonth),
+    PELIS(R.string.tab_pelis, Icons.Outlined.Theaters),
+    RECUERDOS(R.string.tab_recuerdos, Icons.Outlined.PhotoLibrary),
+    PERFIL(R.string.tab_perfil, Icons.Outlined.Person)
 }
 
 private sealed interface ModalPelicula {
@@ -581,6 +583,7 @@ private fun PlanParejaBottomNavigationBar(
             ) {
                 TabPrincipal.entries.forEach { tab ->
                     val seleccionado = tab == tabActual
+                    val tituloTab = stringResource(tab.tituloRes)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -604,14 +607,14 @@ private fun PlanParejaBottomNavigationBar(
                         ) {
                             Icon(
                                 imageVector = tab.icono,
-                                contentDescription = tab.titulo,
+                                contentDescription = tituloTab,
                                 tint = if (seleccionado) colors.accentAccessibleText else colors.textSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = tab.titulo,
+                            text = tituloTab,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
                             color = if (seleccionado) colors.textPrimary else colors.textSecondary

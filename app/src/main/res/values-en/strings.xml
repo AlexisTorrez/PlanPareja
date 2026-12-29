@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PlanPareja</string>
+
+    <!-- Bottom navigation -->
+    <string name="tab_inicio">Home</string>
+    <string name="tab_saliditas">Dates</string>
+    <string name="tab_pelis">Movies</string>
+    <string name="tab_recuerdos">Memories</string>
+    <string name="tab_perfil">Profile</string>
+
+    <!-- Common actions -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_saving">Saving…</string>
+    <string name="action_choose">Choose</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_see_all">See all</string>
+    <string name="action_logout">Sign out</string>
+
+    <!-- Login -->
+    <string name="login_headline">No more date ideas\nlost in your chats</string>
+    <string name="login_subtitle">Save fairs, walks, and spots you find on social media, celebrate anniversaries, and build your shared album.</string>
+    <string name="login_benefit_1_title">Our Story</string>
+    <string name="login_benefit_1_desc">Days together counter, next monthiversary and anniversary countdown.</string>
+    <string name="login_benefit_2_title">Shared Calendar</string>
+    <string name="login_benefit_2_desc">Multi-day dates, budgets or free plans, Maps location, and original post link.</string>
+    <string name="login_benefit_3_title">Memory Album</string>
+    <string name="login_benefit_3_desc">Rate completed dates and save photos and favorite moments together.</string>
+    <string name="login_demo_couple">Explore Demo Mode (paired)</string>
+    <string name="login_demo_onboarding">Try Onboarding Flow</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">WELCOME, %1$s</string>
+    <string name="onboarding_title">Connect your couple space</string>
+    <string name="onboarding_subtitle">Create your shared space to generate an invite code, or enter the code your partner sent you.</string>
+    <string name="onboarding_tab_create">Create space</string>
+    <string name="onboarding_tab_join">Join with code</string>
+    <string name="onboarding_couple_name_label">Couple space name</string>
+    <string name="onboarding_couple_name_placeholder">e.g. Sophia &amp; Mateo</string>
+    <string name="onboarding_couple_name_error">Enter a name for your space</string>
+    <string name="onboarding_start_date_question">When did you start dating?</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_demo_badge">Demo Preview Mode</string>
+    <string name="home_our_story">OUR STORY</string>
+    <string name="home_total_days">Total days together</string>
+    <string name="home_next_date">Next date</string>
+    <string name="home_empty_title">No dates scheduled yet</string>
+    <string name="home_empty_subtitle">Tap to save your next plan together</string>
+
+    <!-- Dates / Calendar -->
+    <string name="events_title">Our Dates</string>
+    <string name="events_today">Today</string>
+    <string name="events_filter_upcoming">Upcoming</string>
+    <string name="events_filter_proposals">Ideas</string>
+    <string name="events_filter_confirmed">Confirmed</string>
+    <string name="events_see_all">See all</string>
+    <string name="events_confirm_proposal_cta">Count me in!</string>
+    <string name="events_mark_completed_cta">Mark as completed</string>
+
+    <!-- Movies -->
+    <string name="movies_eyebrow">MOVIE NIGHT</string>
+    <string name="movies_title_todo">What are we watching?</string>
+    <string name="movies_title_watched">Movies we watched</string>
+
+    <!-- Memories -->
+    <string name="memories_eyebrow">DIGITAL ALBUM</string>
+    <string name="memories_title">Memories</string>
+    <string name="memories_saved_label">Saved moments</string>
+
+    <!-- Profile -->
+    <string name="profile_eyebrow">SETTINGS &amp; SPACE</string>
+    <string name="profile_title">My Profile</string>
+    <string name="profile_unlink_self_title">Leave couple space</string>
+    <string name="profile_unlink_self_body">Leave \"%1$s\"? You will no longer see shared dates, while your personal account remains intact.</string>
+    <string name="profile_unlink_other_title">Unlink %1$s</string>
+    <string name="profile_unlink_other_body">%1$s (%2$s) will be unlinked and a fresh invite code will be generated if you want to invite someone else.</string>
+    <string name="profile_delete_couple_title">Delete couple space permanently?</string>
+    <string name="profile_delete_couple_body">This cannot be undone: \"%1$s\" and all shared dates, photos, and memories will be permanently deleted.</string>
+    <string name="profile_version_format">PlanPareja · v%1$s</string>
+</resources>

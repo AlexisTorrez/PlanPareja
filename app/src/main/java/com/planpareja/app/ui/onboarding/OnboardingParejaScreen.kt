@@ -58,10 +58,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.planpareja.app.R
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.PrevisualizacionPareja
@@ -90,7 +92,8 @@ fun OnboardingParejaScreen(
     val colors = PlanParejaTheme.colors
     val context = LocalContext.current
     var modoCrear by rememberSaveable { mutableStateOf(true) }
-    var nombrePareja by rememberSaveable { mutableStateOf("$nombreUsuario & Mi Pareja") }
+    var nombrePareja by rememberSaveable { mutableStateOf("") }
+    var tocoNombrePareja by rememberSaveable { mutableStateOf(false) }
     var fechaInicioEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().minusMonths(6).toEpochDay()) }
     var mostrarDatePicker by remember { mutableStateOf(false) }
     var codigoInput by rememberSaveable { mutableStateOf("") }
@@ -221,19 +224,19 @@ fun OnboardingParejaScreen(
         }
 
         Text(
-            text = "BIENVENIDA/O, ${nombreUsuario.uppercase()}",
+            text = stringResource(R.string.onboarding_welcome, nombreUsuario.uppercase()),
             style = MaterialTheme.typography.labelSmall,
             color = colors.accentAccessibleText
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Conectá tu espacio en pareja",
+            text = stringResource(R.string.onboarding_title),
             style = MaterialTheme.typography.headlineLarge,
             color = colors.textPrimary
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Creá el espacio de ustedes para generar un código de invitación o ingresá el código que te pasó tu pareja.",
+            text = stringResource(R.string.onboarding_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary
         )
@@ -249,13 +252,13 @@ fun OnboardingParejaScreen(
                 .padding(4.dp)
         ) {
             PillTab(
-                texto = "Crear pareja",
+                texto = stringResource(R.string.onboarding_tab_create),
                 activo = modoCrear,
                 onClick = { modoCrear = true },
                 modifier = Modifier.weight(1f)
             )
             PillTab(
-                texto = "Unirme con código",
+                texto = stringResource(R.string.onboarding_tab_join),
                 activo = !modoCrear,
                 onClick = { modoCrear = false },
                 modifier = Modifier.weight(1f)
@@ -277,6 +280,7 @@ fun OnboardingParejaScreen(
 
         if (modoCrear) {
             val nombreInvalido = nombrePareja.isBlank()
+            val mostrarErrorNombre = tocoNombrePareja && nombreInvalido
             Card(
                 shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
@@ -286,12 +290,15 @@ fun OnboardingParejaScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     OutlinedTextField(
                         value = nombrePareja,
-                        onValueChange = { nombrePareja = it },
-                        label = { Text("Nombre de la pareja") },
-                        placeholder = { Text("Ej: Sofía & Mateo") },
-                        isError = nombreInvalido,
-                        supportingText = if (nombreInvalido) {
-                            { Text("Ingresá un nombre para su espacio", color = colors.danger) }
+                        onValueChange = {
+                            tocoNombrePareja = true
+                            nombrePareja = it
+                        },
+                        label = { Text(stringResource(R.string.onboarding_couple_name_label)) },
+                        placeholder = { Text(stringResource(R.string.onboarding_couple_name_placeholder)) },
+                        isError = mostrarErrorNombre,
+                        supportingText = if (mostrarErrorNombre) {
+                            { Text(stringResource(R.string.onboarding_couple_name_error), color = colors.danger) }
                         } else {
                             null
                         },
@@ -304,7 +311,7 @@ fun OnboardingParejaScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "¿Cuándo empezaron a salir?",
+                        text = stringResource(R.string.onboarding_start_date_question),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )

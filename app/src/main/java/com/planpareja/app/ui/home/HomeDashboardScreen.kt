@@ -66,7 +66,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.planpareja.app.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -130,7 +132,7 @@ fun HomeDashboardScreen(
                         )
                         if (esModoDemo) {
                             Text(
-                                text = "Modo Vista Demo",
+                                text = stringResource(R.string.home_demo_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accentAccessibleText
                             )
@@ -159,7 +161,7 @@ fun HomeDashboardScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "NUESTRA HISTORIA",
+                                text = stringResource(R.string.home_our_story),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accentAccessibleText
                             )
@@ -199,7 +201,7 @@ fun HomeDashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Días totales juntos",
+                                        text = stringResource(R.string.home_total_days),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textSecondary,
                                         fontWeight = FontWeight.Medium
@@ -436,13 +438,13 @@ fun HomeDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Próxima salidita",
+                    text = stringResource(R.string.home_next_date),
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.textPrimary
                 )
                 TextButton(onClick = onIrAEventos) {
                     Text(
-                        text = "Ver todas",
+                        text = stringResource(R.string.action_see_all),
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.accentAccessibleText
                     )

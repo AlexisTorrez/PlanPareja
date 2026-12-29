@@ -36,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.planpareja.app.R
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
@@ -245,7 +247,7 @@ internal fun EventoCard(
                                 .height(48.dp)
                         ) {
                             Text(
-                                text = "Confirmar salidita",
+                                text = stringResource(R.string.events_confirm_proposal_cta),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = SurfaceWhite
                             )
@@ -261,7 +263,7 @@ internal fun EventoCard(
                                 .weight(0.75f)
                                 .height(48.dp)
                         ) {
-                            Text("Editar", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.action_edit), style = MaterialTheme.typography.titleSmall)
                         }
                     } else {
                         Button(
@@ -280,7 +282,7 @@ internal fun EventoCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Marcar completada",
+                                text = stringResource(R.string.events_mark_completed_cta),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.onPlumText
                             )

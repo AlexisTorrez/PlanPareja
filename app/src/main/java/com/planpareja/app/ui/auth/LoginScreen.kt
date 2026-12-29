@@ -41,8 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.planpareja.app.R
 import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.ui.components.PlanParejaLogo
 import com.planpareja.app.ui.theme.PlanParejaTheme
@@ -103,14 +105,14 @@ fun LoginScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Ningún plan juntos\nvuelve a quedar en el aire",
+                text = stringResource(R.string.login_headline),
                 style = MaterialTheme.typography.headlineLarge,
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Guarden ferias, paseos y salidas que ven en redes, celebren sus aniversarios y armen su álbum compartido.",
+                text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
@@ -129,18 +131,18 @@ fun LoginScreen(
                 ) {
                     BeneficioItem(
                         icono = Icons.Outlined.FavoriteBorder,
-                        titulo = "Nuestra Historia",
-                        detalle = "Contador de días juntos, próximo mesaniversario y aniversario."
+                        titulo = stringResource(R.string.login_benefit_1_title),
+                        detalle = stringResource(R.string.login_benefit_1_desc)
                     )
                     BeneficioItem(
                         icono = Icons.Outlined.CalendarMonth,
-                        titulo = "Almanaque Compartido",
-                        detalle = "Fechas redondeadas, costos o planes Free, ubicación en Maps y link al post."
+                        titulo = stringResource(R.string.login_benefit_2_title),
+                        detalle = stringResource(R.string.login_benefit_2_desc)
                     )
                     BeneficioItem(
                         icono = Icons.Outlined.PhotoLibrary,
-                        titulo = "Álbum de Recuerdos",
-                        detalle = "Califiquen sus saliditas completadas y guarden fotos y anécdotas."
+                        titulo = stringResource(R.string.login_benefit_3_title),
+                        detalle = stringResource(R.string.login_benefit_3_desc)
                     )
                 }
             }
@@ -218,7 +220,7 @@ fun LoginScreen(
                     .height(52.dp)
             ) {
                 Text(
-                    text = "Explorar Vista Demo (Sofía & Mateo)",
+                    text = stringResource(R.string.login_demo_couple),
                     style = MaterialTheme.typography.titleSmall
                 )
             }

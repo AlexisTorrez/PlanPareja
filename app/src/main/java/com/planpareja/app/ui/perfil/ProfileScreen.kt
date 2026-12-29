@@ -54,8 +54,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.planpareja.app.R
 import com.planpareja.app.BuildConfig
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.ParejaInfo
@@ -316,13 +318,18 @@ fun ProfileScreen(
 
         AlertDialog(
             onDismissRequest = { if (!cargando) miembroADesvincular = null },
-            title = { Text(if (esAutoDesvinculacion) "Salir de la pareja" else "Desvincular a ${target.nombre}") },
+            title = {
+                Text(
+                    if (esAutoDesvinculacion) stringResource(R.string.profile_unlink_self_title)
+                    else stringResource(R.string.profile_unlink_other_title, target.nombre)
+                )
+            },
             text = {
                 Text(
                     text = if (esAutoDesvinculacion) {
-                        "¿Estás seguro de que querés salir de la pareja '${pareja.nombre}'? Dejarás de tener acceso a las saliditas compartidas."
+                        stringResource(R.string.profile_unlink_self_body, pareja.nombre)
                     } else {
-                        "¿Desvincular a ${target.nombre} (${target.email})? Se generará un nuevo código limpio para que invites a tu pareja."
+                        stringResource(R.string.profile_unlink_other_body, target.nombre, target.email)
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -364,10 +371,10 @@ fun ProfileScreen(
     if (mostrarDialogoEliminarPareja) {
         AlertDialog(
             onDismissRequest = { if (!cargando) mostrarDialogoEliminarPareja = false },
-            title = { Text("¿Eliminar la pareja definitivamente?") },
+            title = { Text(stringResource(R.string.profile_delete_couple_title)) },
             text = {
                 Text(
-                    text = "Esta acción es irreversible: se borrará la pareja '${pareja.nombre}', todas las saliditas, fotos y recuerdos guardados.",
+                    text = stringResource(R.string.profile_delete_couple_body, pareja.nombre),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -415,12 +422,12 @@ fun ProfileScreen(
         // Cabecera Perfil
         Column {
             Text(
-                text = "AJUSTES Y COMUNIDAD",
+                text = stringResource(R.string.profile_eyebrow),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.accentAccessibleText
             )
             Text(
-                text = "Mi Perfil",
+                text = stringResource(R.string.profile_title),
                 style = MaterialTheme.typography.headlineLarge,
                 color = colors.textPrimary
             )
@@ -722,7 +729,7 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
-            text = "PlanPareja · v${BuildConfig.VERSION_NAME}",
+            text = stringResource(R.string.profile_version_format, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textMuted,
             textAlign = TextAlign.Center,
