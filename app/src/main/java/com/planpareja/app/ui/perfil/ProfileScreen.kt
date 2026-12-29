@@ -54,7 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.planpareja.app.BuildConfig
 import com.planpareja.app.core.util.IntentUtils
 import com.planpareja.app.domain.model.ParejaInfo
 import com.planpareja.app.domain.model.UsuarioPerfil
@@ -717,7 +719,17 @@ fun ProfileScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = "PlanPareja · v${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
