@@ -20,9 +20,8 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
-    single { SupabaseProvider.clientOrNull }
-    single { SessionStore(client = getOrNull()) }
-    single { StorageMediaDataSource(client = getOrNull()) }
+    single { SessionStore(client = SupabaseProvider.clientOrNull) }
+    single { StorageMediaDataSource(client = SupabaseProvider.clientOrNull) }
 
     single { EventosRepositoryImpl(sessionStore = get(), storageMedia = get()) }
     single { PeliculasRepositoryImpl(sessionStore = get(), storageMedia = get()) }
