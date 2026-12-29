@@ -666,7 +666,7 @@ private fun BotonLatidoAmorInteractivo(
     val scope = rememberCoroutineScope()
     val scaleAnim = remember { Animatable(1f) }
 
-    val cooldownMs = com.planpareja.app.data.repository.PlanParejaRepository.COOLDOWN_TOQUE_AMOR_MS
+    val cooldownMs = com.planpareja.app.domain.repository.LatidosRepository.COOLDOWN_TOQUE_AMOR_MS
     var ahora by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(ultimoToqueMillis) {

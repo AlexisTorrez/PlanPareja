@@ -35,12 +35,12 @@ La aplicación sigue una arquitectura **MVVM** con flujo unidireccional de estad
 ```mermaid
 flowchart LR
     UI["Jetpack Compose UI (Material 3)"] --> VM["PlanParejaViewModel (StateFlow)"]
-    VM --> Repo["PlanParejaRepository"]
-    Repo --> Keystore["EncryptedSessionManager (Android Keystore AES-256-GCM)"]
-    Repo --> SupaAuth["Supabase Auth + Google Credential Manager"]
-    Repo --> SupaDB["Supabase Postgrest + RLS"]
-    Repo --> SupaStorage["Supabase Storage (Bucket Privado + Signed URLs)"]
-    Repo --> SupaRT["Supabase Realtime (Postgres Changes + Broadcast)"]
+    VM --> Repos["Domain Repositories (Auth, Pareja, Eventos, Películas, Latidos) via Koin DI"]
+    Repos --> Keystore["EncryptedSessionManager (Android Keystore AES-256-GCM)"]
+    Repos --> SupaAuth["Supabase Auth + Google Credential Manager"]
+    Repos --> SupaDB["Supabase Postgrest + RLS"]
+    Repos --> SupaStorage["Supabase Storage (Bucket Privado + Signed URLs)"]
+    Repos --> SupaRT["Supabase Realtime (Postgres Changes + Broadcast)"]
     SupaDB -->|"Webhook + Vault Secret"| EdgeFn["Supabase Edge Function (notificar-latido)"]
     EdgeFn -->|"FCM HTTP v1"| FCM["Firebase Cloud Messaging"]
     FCM -->|"Push Notification"| UI
@@ -54,6 +54,7 @@ flowchart LR
 | :--- | :--- |
 | **Lenguaje & UI** | Kotlin `2.3.21`, Jetpack Compose (BOM `2026.02.01`), Material 3, Coil 3 |
 | **Asincronía & Red** | Kotlin Coroutines & Flow, Ktor Client Android `3.6.0`, Kotlinx Serialization |
+| **Inyección de Dependencias** | Koin `4.0.2` (`koin-android`, `koin-androidx-compose`) |
 | **Backend as a Service** | Supabase (`supabase-kt` `3.9.0`: Auth, ComposeAuth, Postgrest, Storage, Realtime) |
 | **Base de Datos & Seguridad** | PostgreSQL con Row Level Security (RLS), RPCs y Supabase Vault |
 | **Notificaciones** | Firebase Cloud Messaging (`firebase-bom` `33.10.0`) + Edge Function en Deno |
@@ -105,7 +106,6 @@ Para ejecutar los tests unitarios de lógica de dominio, cálculo de fechas, ser
 
 ## Próximas Mejoras Planificadas
 
-* Modularización de `PlanParejaRepository` por dominio con interfaces e inyección de dependencias.
-* Ampliación de cobertura de tests unitarios (`ViewModel`) y tests de UI en Compose.
+* Ampliación de cobertura de tests unitarios (`ViewModel` con repositorios fake) y tests de UI en Compose.
 * Pipeline de CI/CD en GitHub Actions (`testDebugUnitTest` + `lint`).
 * Internacionalización completa (`strings.xml` en español e inglés).

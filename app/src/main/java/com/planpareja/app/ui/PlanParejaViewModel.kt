@@ -1,23 +1,26 @@
 package com.planpareja.app.ui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.planpareja.app.core.util.AlmanaqueHelper
 import com.planpareja.app.core.util.CeldaAlmanaque
 import com.planpareja.app.core.util.ErrorMapper
 import com.planpareja.app.core.util.FiltroEventos
-import com.planpareja.app.data.repository.EstadoSesionApp
-import com.planpareja.app.data.repository.PlanParejaRepository
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.CompletarEventoInput
 import com.planpareja.app.domain.model.EstadoEvento
+import com.planpareja.app.domain.model.EstadoSesionApp
 import com.planpareja.app.domain.model.Evento
+import com.planpareja.app.domain.model.GuardarPeliculaInput
 import com.planpareja.app.domain.model.InvitacionActiva
 import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.Pelicula
-import com.planpareja.app.domain.model.GuardarPeliculaInput
 import com.planpareja.app.domain.model.ToqueAmor
+import com.planpareja.app.domain.repository.AuthRepository
+import com.planpareja.app.domain.repository.EventosRepository
+import com.planpareja.app.domain.repository.LatidosRepository
+import com.planpareja.app.domain.repository.ParejaRepository
+import com.planpareja.app.domain.repository.PeliculasRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,11 +41,15 @@ data class UiFeedbackState(
 )
 
 class PlanParejaViewModel(
-    private val repository: PlanParejaRepository
+    private val authRepository: AuthRepository,
+    private val parejaRepository: ParejaRepository,
+    private val eventosRepository: EventosRepository,
+    private val peliculasRepository: PeliculasRepository,
+    private val latidosRepository: LatidosRepository
 ) : ViewModel() {
 
-    val estadoSesion: StateFlow<EstadoSesionApp> = repository.estadoSesion
-    val eventos: StateFlow<List<Evento>> = repository.eventos
+    val estadoSesion: StateFlow<EstadoSesionApp> = authRepository.estadoSesion
+    val eventos: StateFlow<List<Evento>> = eventosRepository.eventos
 
     private val _mesSeleccionado = MutableStateFlow(YearMonth.now())
     val mesSeleccionado: StateFlow<YearMonth> = _mesSeleccionado.asStateFlow()
@@ -120,7 +127,7 @@ class PlanParejaViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val peliculas: StateFlow<List<Pelicula>> = repository.peliculas
+    val peliculas: StateFlow<List<Pelicula>> = peliculasRepository.peliculas
 
     val pelisPorVer: StateFlow<List<Pelicula>> = peliculas
         .map { lista ->
@@ -147,12 +154,12 @@ class PlanParejaViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
 
-    val ultimoToqueEnviadoMillis: StateFlow<Long> = repository.ultimoToqueEnviadoMillis
-    val toqueAmorRecibido: SharedFlow<ToqueAmor> = repository.toqueAmorRecibido
+    val ultimoToqueEnviadoMillis: StateFlow<Long> = latidosRepository.ultimoToqueEnviadoMillis
+    val toqueAmorRecibido: SharedFlow<ToqueAmor> = latidosRepository.toqueAmorRecibido
 
     fun enviarToqueAmor() {
         viewModelScope.launch {
-            repository.enviarToqueAmor()
+            latidosRepository.enviarToqueAmor()
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "¡Latido de amor enviado a tu pareja! ❤️") }
                 }
@@ -175,18 +182,18 @@ class PlanParejaViewModel(
     }
 
     fun entrarModoDemo(conParejaCreada: Boolean = true) {
-        repository.iniciarModoDemo(saltarDirectoAPareja = conParejaCreada)
+        authRepository.iniciarModoDemo(saltarDirectoAPareja = conParejaCreada)
     }
 
     fun refrescarDatos() {
         viewModelScope.launch {
-            runCatching { repository.refrescarTodo() }
+            runCatching { authRepository.refrescarTodo() }
         }
     }
 
     fun cerrarSesion() {
         viewModelScope.launch {
-            runCatching { repository.cerrarSesion() }
+            runCatching { authRepository.cerrarSesion() }
         }
     }
 
@@ -219,7 +226,7 @@ class PlanParejaViewModel(
     ) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.crearPareja(nombrePareja, fechaInicio)
+            parejaRepository.crearPareja(nombrePareja, fechaInicio)
                 .onSuccess { inv ->
                     _feedback.update {
                         it.copy(
@@ -239,7 +246,7 @@ class PlanParejaViewModel(
     fun unirseConCodigo(codigo: String, onExito: () -> Unit = {}) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.unirseConCodigo(codigo)
+            parejaRepository.unirseConCodigo(codigo)
                 .onSuccess {
                     _feedback.update {
                         it.copy(cargandoAccion = false, mensaje = "¡Te uniste a tu pareja!")
@@ -255,7 +262,7 @@ class PlanParejaViewModel(
     fun previsualizarInvitacion(codigo: String, onResultado: (com.planpareja.app.domain.model.PrevisualizacionPareja) -> Unit) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.previsualizarInvitacion(codigo)
+            parejaRepository.previsualizarInvitacion(codigo)
                 .onSuccess { prev ->
                     _feedback.update { it.copy(cargandoAccion = false) }
                     onResultado(prev)
@@ -269,7 +276,7 @@ class PlanParejaViewModel(
     fun desvincularMiembro(miembroId: String) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.desvincularMiembro(miembroId)
+            parejaRepository.desvincularMiembro(miembroId)
                 .onSuccess {
                     _feedback.update {
                         it.copy(
@@ -287,7 +294,7 @@ class PlanParejaViewModel(
     fun eliminarParejaDefinitivamente(onEliminada: () -> Unit = {}) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.eliminarPareja()
+            parejaRepository.eliminarPareja()
                 .onSuccess {
                     _feedback.update {
                         it.copy(
@@ -306,7 +313,7 @@ class PlanParejaViewModel(
     fun actualizarPerfil(nuevoNombre: String) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.actualizarPerfilUsuario(nuevoNombre)
+            authRepository.actualizarPerfilUsuario(nuevoNombre)
                 .onSuccess {
                     _feedback.update {
                         it.copy(cargandoAccion = false, mensaje = "Perfil actualizado")
@@ -321,7 +328,7 @@ class PlanParejaViewModel(
     fun regenerarCodigo() {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.regenerarCodigoInvitacion()
+            parejaRepository.regenerarCodigoInvitacion()
                 .onSuccess { inv ->
                     _feedback.update {
                         it.copy(
@@ -340,7 +347,7 @@ class PlanParejaViewModel(
     fun editarHistoriaPareja(nombre: String, fechaInicio: LocalDate) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.actualizarDatosPareja(nombre, fechaInicio)
+            parejaRepository.actualizarDatosPareja(nombre, fechaInicio)
                 .onSuccess {
                     _feedback.update {
                         it.copy(cargandoAccion = false, mensaje = "Datos de pareja actualizados")
@@ -355,7 +362,7 @@ class PlanParejaViewModel(
     fun guardarEvento(input: NuevoEventoInput, onGuardado: () -> Unit) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.guardarEvento(input)
+            eventosRepository.guardarEvento(input)
                 .onSuccess {
                     _feedback.update {
                         it.copy(
@@ -373,7 +380,7 @@ class PlanParejaViewModel(
 
     fun confirmarPropuesta(eventoId: String) {
         viewModelScope.launch {
-            repository.confirmarPropuesta(eventoId)
+            eventosRepository.confirmarPropuesta(eventoId)
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "¡Salidita confirmada!") }
                 }
@@ -386,7 +393,7 @@ class PlanParejaViewModel(
     fun marcarEventoCompletado(input: CompletarEventoInput, onCompletado: () -> Unit) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            repository.marcarComoCompletado(input)
+            eventosRepository.marcarComoCompletado(input)
                 .onSuccess {
                     _feedback.update {
                         it.copy(cargandoAccion = false, mensaje = "¡Guardado en su Álbum de Recuerdos!")
@@ -401,7 +408,7 @@ class PlanParejaViewModel(
 
     fun eliminarEvento(eventoId: String) {
         viewModelScope.launch {
-            repository.eliminarEvento(eventoId)
+            eventosRepository.eliminarEvento(eventoId)
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "Salidita eliminada") }
                 }
@@ -424,7 +431,7 @@ class PlanParejaViewModel(
                 sinopsis = sinopsis,
                 nuevaPortadaBytes = fotoBytes
             )
-            val res = repository.guardarPelicula(input)
+            val res = peliculasRepository.guardarPelicula(input)
             val mensaje = if (res.isSuccess) {
                 "Película agregada a la lista 🎬"
             } else {
@@ -452,7 +459,7 @@ class PlanParejaViewModel(
     ) {
         viewModelScope.launch {
             _feedback.update { it.copy(cargandoAccion = true) }
-            val res = repository.marcarPeliculaVista(
+            val res = peliculasRepository.marcarPeliculaVista(
                 peliculaId = peliculaId,
                 puntuacion = puntuacion,
                 comentario = comentario,
@@ -478,7 +485,7 @@ class PlanParejaViewModel(
 
     fun eliminarPelicula(peliculaId: String) {
         viewModelScope.launch {
-            repository.eliminarPelicula(peliculaId)
+            peliculasRepository.eliminarPelicula(peliculaId)
                 .onSuccess {
                     _feedback.update { it.copy(mensaje = "Película eliminada") }
                 }
@@ -495,16 +502,6 @@ class PlanParejaViewModel(
             if (detenerCarga) it.copy(cargandoAccion = false, mensaje = amigable)
             else it.copy(mensaje = amigable)
         }
-    }
-
-    companion object {
-        fun provideFactory(repository: PlanParejaRepository): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return PlanParejaViewModel(repository) as T
-                }
-            }
     }
 }
 

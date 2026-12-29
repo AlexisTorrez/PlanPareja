@@ -10,14 +10,18 @@ import com.google.firebase.messaging.RemoteMessage
 import com.planpareja.app.MainActivity
 import com.planpareja.app.PlanParejaApplication
 import com.planpareja.app.R
+import com.planpareja.app.domain.repository.AuthRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
-class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
+class PlanParejaFirebaseMessagingService : FirebaseMessagingService(), KoinComponent {
 
+    private val authRepository: AuthRepository by inject()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onDestroy() {
@@ -27,9 +31,8 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        val app = application as? PlanParejaApplication ?: return
         serviceScope.launch {
-            app.repository.actualizarFcmToken(token)
+            authRepository.actualizarFcmToken(token)
         }
     }
 

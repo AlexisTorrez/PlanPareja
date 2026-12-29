@@ -5,17 +5,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import com.planpareja.app.core.network.SupabaseProvider
-import com.planpareja.app.data.repository.PlanParejaRepository
+import com.planpareja.app.di.appModule
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 
 class PlanParejaApplication : Application() {
-
-    lateinit var repository: PlanParejaRepository
-        private set
 
     override fun onCreate() {
         super.onCreate()
         SupabaseProvider.inicializar(this)
-        repository = PlanParejaRepository(this)
+        startKoin {
+            androidContext(this@PlanParejaApplication)
+            modules(appModule)
+        }
         crearCanalesDeNotificacion()
     }
 
