@@ -24,6 +24,7 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -239,11 +240,13 @@ class SessionSyncManager(
                 )
             )
 
-            eventosRepo.cargarEventosDePareja(parejaInfo.id, miembrosPerfiles)
-            runCatching { peliculasRepo.cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles) }
-            latidosRepo.suscribirCanalLatidos(parejaInfo.id, perfil.id)
-            suscribirCanalCambiosPareja(parejaInfo.id)
-            latidosRepo.cargarUltimoToqueRemoto(parejaInfo.id, perfil.id)
+            coroutineScope {
+                launch { eventosRepo.cargarEventosDePareja(parejaInfo.id, miembrosPerfiles) }
+                launch { runCatching { peliculasRepo.cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles) } }
+                launch { latidosRepo.suscribirCanalLatidos(parejaInfo.id, perfil.id) }
+                launch { suscribirCanalCambiosPareja(parejaInfo.id) }
+                launch { latidosRepo.cargarUltimoToqueRemoto(parejaInfo.id, perfil.id) }
+            }
         }
     }
 

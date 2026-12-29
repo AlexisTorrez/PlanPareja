@@ -6,6 +6,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -49,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -207,6 +210,7 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var tabActual by rememberSaveable { mutableStateOf(TabPrincipal.INICIO) }
+    val tabStateHolder = rememberSaveableStateHolder()
     var rutaEditor by rememberSaveable(stateSaver = RutaEditor.Saver) { mutableStateOf(RutaEditor.Cerrado) }
     var modalActivo by rememberSaveable(stateSaver = ModalSalidita.Saver) { mutableStateOf(ModalSalidita.Ninguno) }
     var modalPelicula by rememberSaveable(stateSaver = ModalPelicula.Saver) { mutableStateOf(ModalPelicula.Ninguno) }
@@ -421,93 +425,101 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                             }
                         )
                     } else {
-                        when (tabActual) {
-                            TabPrincipal.INICIO -> {
-                                HomeDashboardScreen(
-                                    pareja = sesion.pareja,
-                                    proximaCita = proximaSalidita,
-                                    esModoDemo = sesion.esDemo,
-                                    ultimoToqueMillis = ultimoToqueMillis,
-                                    onEnviarLatido = { vm.enviarToqueAmor() },
-                                    onMostrarMensaje = { vm.mostrarMensaje(it) },
-                                    onIrAEventos = { tabActual = TabPrincipal.EVENTOS },
-                                    onIrARecuerdos = { tabActual = TabPrincipal.RECUERDOS },
-                                    onCrearNuevaCita = {
-                                        rutaEditor = RutaEditor.Abierto(eventoId = null)
-                                    },
-                                    onCompletarProximaCita = { ev ->
-                                        modalActivo = ModalSalidita.MarcarCompletada(ev.id)
-                                    },
-                                    onRegenerarCodigo = { vm.regenerarCodigo() }
-                                )
-                            }
-
-                            TabPrincipal.EVENTOS -> {
-                                EventsCalendarScreen(
-                                    eventosFiltrados = saliditasFiltradas,
-                                    celdasAlmanaque = celdasAlmanaque,
-                                    mesSeleccionado = mesSeleccionado,
-                                    fechaSeleccionada = fechaSeleccionada,
-                                    filtroActual = filtroEventos,
-                                    onCambiarMes = { vm.cambiarMesAlmanaque(it) },
-                                    onIrAHoy = { vm.irAlMesDeHoy() },
-                                    onSeleccionarFecha = { vm.alternarSeleccionFecha(it) },
-                                    onCambiarFiltro = { vm.cambiarFiltroEventos(it) },
-                                    onCrearEvento = {
-                                        rutaEditor = RutaEditor.Abierto(eventoId = null)
-                                    },
-                                    onEditarEvento = { ev ->
-                                        rutaEditor = RutaEditor.Abierto(eventoId = ev.id)
-                                    },
-                                    onConfirmarPropuesta = { vm.confirmarPropuesta(it) },
-                                    onMarcarCompletado = { ev ->
-                                        modalActivo = ModalSalidita.MarcarCompletada(ev.id)
+                        Crossfade(
+                            targetState = tabActual,
+                            animationSpec = tween(durationMillis = 150),
+                            label = "tabCrossfade"
+                        ) { tab ->
+                            tabStateHolder.SaveableStateProvider(tab.name) {
+                                when (tab) {
+                                    TabPrincipal.INICIO -> {
+                                        HomeDashboardScreen(
+                                            pareja = sesion.pareja,
+                                            proximaCita = proximaSalidita,
+                                            esModoDemo = sesion.esDemo,
+                                            ultimoToqueMillis = ultimoToqueMillis,
+                                            onEnviarLatido = { vm.enviarToqueAmor() },
+                                            onMostrarMensaje = { vm.mostrarMensaje(it) },
+                                            onIrAEventos = { tabActual = TabPrincipal.EVENTOS },
+                                            onIrARecuerdos = { tabActual = TabPrincipal.RECUERDOS },
+                                            onCrearNuevaCita = {
+                                                rutaEditor = RutaEditor.Abierto(eventoId = null)
+                                            },
+                                            onCompletarProximaCita = { ev ->
+                                                modalActivo = ModalSalidita.MarcarCompletada(ev.id)
+                                            },
+                                            onRegenerarCodigo = { vm.regenerarCodigo() }
+                                        )
                                     }
-                                )
-                            }
 
-                            TabPrincipal.PELIS -> {
-                                MoviesScreen(
-                                    pelisPorVer = pelisPorVer,
-                                    pelisVistas = pelisVistas,
-                                    promedioEstrellas = promedioEstrellasPelis,
-                                    onAgregarPeliClick = { modalPelicula = ModalPelicula.Agregar },
-                                    onMarcarVistaClick = { peli ->
-                                        modalPelicula = ModalPelicula.MarcarVista(peli.id)
-                                    },
-                                    onEliminarPeliClick = { id -> vm.eliminarPelicula(id) }
-                                )
-                            }
-
-                            TabPrincipal.RECUERDOS -> {
-                                MemoriesScreen(
-                                    recuerdosFiltrados = recuerdosFiltrados,
-                                    totalRecuerdos = cantidadRecuerdos,
-                                    totalFotos = totalFotosRecuerdos,
-                                    categoriaSeleccionada = filtroRecuerdos,
-                                    onSeleccionarCategoria = { vm.cambiarFiltroRecuerdos(it) },
-                                    onVerRecuerdo = { ev ->
-                                        modalActivo = ModalSalidita.DetalleRecuerdo(ev.id)
+                                    TabPrincipal.EVENTOS -> {
+                                        EventsCalendarScreen(
+                                            eventosFiltrados = saliditasFiltradas,
+                                            celdasAlmanaque = celdasAlmanaque,
+                                            mesSeleccionado = mesSeleccionado,
+                                            fechaSeleccionada = fechaSeleccionada,
+                                            filtroActual = filtroEventos,
+                                            onCambiarMes = { vm.cambiarMesAlmanaque(it) },
+                                            onIrAHoy = { vm.irAlMesDeHoy() },
+                                            onSeleccionarFecha = { vm.alternarSeleccionFecha(it) },
+                                            onCambiarFiltro = { vm.cambiarFiltroEventos(it) },
+                                            onCrearEvento = {
+                                                rutaEditor = RutaEditor.Abierto(eventoId = null)
+                                            },
+                                            onEditarEvento = { ev ->
+                                                rutaEditor = RutaEditor.Abierto(eventoId = ev.id)
+                                            },
+                                            onConfirmarPropuesta = { vm.confirmarPropuesta(it) },
+                                            onMarcarCompletado = { ev ->
+                                                modalActivo = ModalSalidita.MarcarCompletada(ev.id)
+                                            }
+                                        )
                                     }
-                                )
-                            }
 
-                            TabPrincipal.PERFIL -> {
-                                ProfileScreen(
-                                    usuarioActual = sesion.usuario,
-                                    pareja = sesion.pareja,
-                                    cargando = feedback.cargandoAccion,
-                                    onActualizarNombrePerfil = { vm.actualizarPerfil(it) },
-                                    onEditarPareja = { nombre, fecha ->
-                                        vm.editarHistoriaPareja(nombre, fecha)
-                                    },
-                                    onDesvincularMiembro = { vm.desvincularMiembro(it) },
-                                    onEliminarPareja = {
-                                        vm.eliminarParejaDefinitivamente()
-                                    },
-                                    onRegenerarCodigo = { vm.regenerarCodigo() },
-                                    onCerrarSesion = { vm.cerrarSesion() }
-                                )
+                                    TabPrincipal.PELIS -> {
+                                        MoviesScreen(
+                                            pelisPorVer = pelisPorVer,
+                                            pelisVistas = pelisVistas,
+                                            promedioEstrellas = promedioEstrellasPelis,
+                                            onAgregarPeliClick = { modalPelicula = ModalPelicula.Agregar },
+                                            onMarcarVistaClick = { peli ->
+                                                modalPelicula = ModalPelicula.MarcarVista(peli.id)
+                                            },
+                                            onEliminarPeliClick = { id -> vm.eliminarPelicula(id) }
+                                        )
+                                    }
+
+                                    TabPrincipal.RECUERDOS -> {
+                                        MemoriesScreen(
+                                            recuerdosFiltrados = recuerdosFiltrados,
+                                            totalRecuerdos = cantidadRecuerdos,
+                                            totalFotos = totalFotosRecuerdos,
+                                            categoriaSeleccionada = filtroRecuerdos,
+                                            onSeleccionarCategoria = { vm.cambiarFiltroRecuerdos(it) },
+                                            onVerRecuerdo = { ev ->
+                                                modalActivo = ModalSalidita.DetalleRecuerdo(ev.id)
+                                            }
+                                        )
+                                    }
+
+                                    TabPrincipal.PERFIL -> {
+                                        ProfileScreen(
+                                            usuarioActual = sesion.usuario,
+                                            pareja = sesion.pareja,
+                                            cargando = feedback.cargandoAccion,
+                                            onActualizarNombrePerfil = { vm.actualizarPerfil(it) },
+                                            onEditarPareja = { nombre, fecha ->
+                                                vm.editarHistoriaPareja(nombre, fecha)
+                                            },
+                                            onDesvincularMiembro = { vm.desvincularMiembro(it) },
+                                            onEliminarPareja = {
+                                                vm.eliminarParejaDefinitivamente()
+                                            },
+                                            onRegenerarCodigo = { vm.regenerarCodigo() },
+                                            onCerrarSesion = { vm.cerrarSesion() }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

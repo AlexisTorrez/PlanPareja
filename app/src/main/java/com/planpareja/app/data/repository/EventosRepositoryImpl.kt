@@ -50,7 +50,7 @@ class EventosRepositoryImpl(
             .decodeList<EventoDto>()
 
         val idsEventos = eventosDto.map { it.id }
-        val fotosPorEvento = if (idsEventos.isNotEmpty()) {
+        val fotosDto = if (idsEventos.isNotEmpty()) {
             runCatching {
                 supabase.from("evento_fotos")
                     .select {
@@ -58,22 +58,34 @@ class EventosRepositoryImpl(
                     }
                     .decodeList<EventoFotoDto>()
             }.getOrDefault(emptyList())
-                .map { dto ->
-                    val dominio = dto.toDomain()
-                    val urlFirmada = storageMedia.resolverUrlImagenPrivada(dto.storagePath.ifBlank { dto.urlPublica })
-                    dominio.copy(urlPublica = urlFirmada ?: dominio.urlPublica)
-                }
-                .groupBy { it.eventoId }
         } else {
-            emptyMap()
+            emptyList()
         }
+
+        val rutasAResolver = buildList {
+            eventosDto.forEach { add(it.portadaUrl) }
+            fotosDto.forEach { add(it.storagePath.ifBlank { it.urlPublica }) }
+        }
+        val urlsFirmadas = storageMedia.resolverUrlsImagenesPrivadas(rutasAResolver)
+
+        val fotosPorEvento = fotosDto
+            .map { dto ->
+                val dominio = dto.toDomain()
+                val raw = dto.storagePath.ifBlank { dto.urlPublica }
+                val ruta = storageMedia.extraerRutaStorage(raw)
+                val url = if (ruta != null) urlsFirmadas[ruta] else raw
+                dominio.copy(urlPublica = url ?: dominio.urlPublica)
+            }
+            .groupBy { it.eventoId }
 
         _eventos.value = eventosDto.map { dto ->
             val evento = dto.toDomain(
                 nombreCreador = mapaNombres[dto.creadoPor],
                 fotos = fotosPorEvento[dto.id].orEmpty()
             )
-            evento.copy(portadaUrl = storageMedia.resolverUrlImagenPrivada(dto.portadaUrl))
+            val rutaPortada = storageMedia.extraerRutaStorage(dto.portadaUrl)
+            val urlPortada = if (rutaPortada != null) urlsFirmadas[rutaPortada] else dto.portadaUrl
+            evento.copy(portadaUrl = urlPortada)
         }
     }
 

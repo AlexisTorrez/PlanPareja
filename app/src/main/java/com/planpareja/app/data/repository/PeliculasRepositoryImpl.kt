@@ -45,9 +45,13 @@ class PeliculasRepositoryImpl(
             }
             .decodeList<PeliculaDto>()
 
+        val urlsFirmadas = storageMedia.resolverUrlsImagenesPrivadas(peliculasDto.map { it.fotoPortadaUrl })
+
         _peliculas.value = peliculasDto.map { dto ->
             val pelicula = dto.toDomain(nombreCreador = mapaNombres[dto.creadoPor] ?: "Compañero/a")
-            pelicula.copy(fotoPortadaUrl = storageMedia.resolverUrlImagenPrivada(dto.fotoPortadaUrl))
+            val ruta = storageMedia.extraerRutaStorage(dto.fotoPortadaUrl)
+            val url = if (ruta != null) urlsFirmadas[ruta] else dto.fotoPortadaUrl
+            pelicula.copy(fotoPortadaUrl = url)
         }
     }
 

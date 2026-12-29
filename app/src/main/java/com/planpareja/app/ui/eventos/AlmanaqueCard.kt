@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,7 +139,8 @@ internal fun AlmanaqueCard(
                         .padding(vertical = 2.dp)
                 ) {
                     semana.forEach { celda ->
-                        val estaSeleccionada = celda.fecha == fechaSeleccionada
+                        key(celda.fecha) {
+                            val estaSeleccionada = celda.fecha == fechaSeleccionada
                         val fondoDia = when {
                             estaSeleccionada -> colors.accent
                             celda.tieneAlgunEvento -> colors.heroContainer
@@ -221,6 +223,7 @@ internal fun AlmanaqueCard(
                                     PuntoIndicador(colors.goldStar)
                                 }
                             }
+                        }
                         }
                     }
                 }
