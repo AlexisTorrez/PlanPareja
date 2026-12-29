@@ -1,5 +1,7 @@
 # PlanPareja
 
+[![Android CI](https://github.com/AlexisTorrez/PlanPareja/actions/workflows/android-ci.yml/badge.svg)](https://github.com/AlexisTorrez/PlanPareja/actions/workflows/android-ci.yml)
+
 **Ningún plan juntos vuelve a quedar en el aire.**
 
 PlanPareja es una aplicación Android nativa construida con **Kotlin** y **Jetpack Compose** junto a un backend serverless en **Supabase** y **Firebase Cloud Messaging**. Nace para resolver un problema cotidiano en pareja: guardar ideas de salidas que aparecen en redes sociales, organizarlas en un almanaque compartido, llevar un watchlist de películas y transformar cada salida en un álbum de recuerdos privado.
@@ -106,6 +108,5 @@ Para ejecutar los tests unitarios de lógica de dominio, cálculo de fechas, ser
 
 ## Próximas Mejoras Planificadas
 
-* Ampliación de cobertura de tests unitarios (`ViewModel` con repositorios fake) y tests de UI en Compose.
-* Pipeline de CI/CD en GitHub Actions (`testDebugUnitTest` + `lint`).
+* Tests de UI automatizados en Jetpack Compose (`androidTest`).
 * Internacionalización completa (`strings.xml` en español e inglés).
