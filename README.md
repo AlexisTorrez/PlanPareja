@@ -15,7 +15,7 @@ PlanPareja es una aplicación Android nativa construida con **Kotlin** y **Jetpa
 
 | Inicio (Nuestra Historia) | Saliditas (Almanaque) | Cine en Pareja (Pelis) | Álbum de Recuerdos |
 | :---: | :---: | :---: | :---: |
-| ![Inicio](docs/screenshots/home.jpg) | ![Saliditas](docs/screenshots/saliditas.jpg) | ![Pelis](docs/screenshots/pelis.jpg) | ![Recuerdos](docs/screenshots/recuerdos.jpg) |
+| ![Inicio](docs/screenshots/home.png) | ![Saliditas](docs/screenshots/saliditas.png) | ![Pelis](docs/screenshots/pelis.png) | ![Recuerdos](docs/screenshots/recuerdos.png) |
 
 ---
 
