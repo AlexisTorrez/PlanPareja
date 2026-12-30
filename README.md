@@ -74,15 +74,22 @@ flowchart LR
 
 ---
 
-## Cómo Ejecutar el Proyecto
+## Cómo Probar y Ejecutar el Proyecto
 
-### Opción A: Modo Demo (sin configurar backend)
+### Opción 1: Descargar el APK directamente (solo Modo Demo local)
+Si quieres probar la app en tu celular Android sin compilar ni configurar servidor:
+1. Descargá el APK desde [**GitHub Releases**](https://github.com/AlexisTorrez/PlanPareja/releases) (`PlanPareja-v1.0.1-demo.apk`).
+2. Instalalo en tu dispositivo (habilitando orígenes desconocidos si Android lo solicita).
+3. En la pantalla inicial, tocá **"Explorar Modo Demo (con pareja)"** o **"Probar flujo de bienvenida (Onboarding)"**.
+   *(Este APK está compilado sin credenciales de backend, por lo que funciona 100% local en Modo Demo).*
+
+### Opción 2: Compilar en Modo Demo (desde Android Studio)
 1. Cloná el repositorio y abrilo en **Android Studio**.
 2. Copiá `local.properties.example` a `local.properties` (solo necesitás definir `sdk.dir` si Android Studio no lo crea automáticamente) y `app/google-services.json.example` a `app/google-services.json`.
 3. Ejecutá la app en emulador o dispositivo físico (`minSdk = 26`, `targetSdk = 36`).
-4. En la pantalla de login, elegí **"Entrar en modo demo"** para explorar la app completa sin cuentas ni servidor.
+4. En la pantalla de login, elegí **"Explorar Modo Demo (con pareja)"** para recorrer la app completa sin cuentas ni servidor.
 
-### Opción B: Configuración completa (Supabase + Google Auth + FCM)
+### Opción 3: Configuración completa (Supabase + Google Auth + FCM)
 1. Seguí la guía paso a paso en [`supabase/README_SUPABASE.md`](supabase/README_SUPABASE.md) para aplicar las migraciones SQL de `supabase/migrations/` y habilitar Google Auth.
 2. Completá `local.properties` usando [`local.properties.example`](local.properties.example) como plantilla:
    ```properties
