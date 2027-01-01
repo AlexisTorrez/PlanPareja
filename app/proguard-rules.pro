@@ -43,3 +43,9 @@
 -keep class com.planpareja.app.ui.widget.DibujosWidgetReceiver { *; }
 -keep class com.planpareja.app.data.notification.PlanParejaFirebaseMessagingService { *; }
 -keep class androidx.glance.** { *; }
+
+# WorkManager & Room (requerido por Jetpack Glance en release)
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.** { *; }
+-dontwarn androidx.room.paging.**
