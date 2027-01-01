@@ -8,6 +8,7 @@ import com.planpareja.app.core.util.ErrorMapper
 import com.planpareja.app.core.util.FiltroEventos
 import com.planpareja.app.domain.model.CategoriaEvento
 import com.planpareja.app.domain.model.CompletarEventoInput
+import com.planpareja.app.domain.model.DibujoPareja
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.EstadoSesionApp
 import com.planpareja.app.domain.model.Evento
@@ -17,6 +18,7 @@ import com.planpareja.app.domain.model.NuevoEventoInput
 import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.ToqueAmor
 import com.planpareja.app.domain.repository.AuthRepository
+import com.planpareja.app.domain.repository.DibujosRepository
 import com.planpareja.app.domain.repository.EventosRepository
 import com.planpareja.app.domain.repository.LatidosRepository
 import com.planpareja.app.domain.repository.ParejaRepository
@@ -45,11 +47,13 @@ class PlanParejaViewModel(
     private val parejaRepository: ParejaRepository,
     private val eventosRepository: EventosRepository,
     private val peliculasRepository: PeliculasRepository,
-    private val latidosRepository: LatidosRepository
+    private val latidosRepository: LatidosRepository,
+    private val dibujosRepository: DibujosRepository
 ) : ViewModel() {
 
     val estadoSesion: StateFlow<EstadoSesionApp> = authRepository.estadoSesion
     val eventos: StateFlow<List<Evento>> = eventosRepository.eventos
+    val dibujos: StateFlow<List<DibujoPareja>> = dibujosRepository.dibujos
 
     private val _mesSeleccionado = MutableStateFlow(YearMonth.now())
     val mesSeleccionado: StateFlow<YearMonth> = _mesSeleccionado.asStateFlow()
@@ -165,6 +169,22 @@ class PlanParejaViewModel(
                 }
                 .onFailure { err ->
                     reportarError(err, "No se pudo enviar el latido")
+                }
+        }
+    }
+
+    fun enviarDibujo(webpBytes: ByteArray, onEnviado: () -> Unit) {
+        viewModelScope.launch {
+            _feedback.update { it.copy(cargandoAccion = true) }
+            dibujosRepository.enviarDibujo(webpBytes)
+                .onSuccess {
+                    _feedback.update {
+                        it.copy(cargandoAccion = false, mensaje = "¡Dibujito enviado al widget! 🎨")
+                    }
+                    onEnviado()
+                }
+                .onFailure { err ->
+                    reportarError(err, "No se pudo enviar el dibujito", detenerCarga = true)
                 }
         }
     }

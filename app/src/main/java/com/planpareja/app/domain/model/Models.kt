@@ -150,5 +150,13 @@ data class ToqueAmor(
     val creadoEn: ZonedDateTime
 )
 
+data class DibujoPareja(
+    val parejaId: String,
+    val autorId: String,
+    val storagePath: String,
+    val urlFirmada: String? = null,
+    val actualizadoEn: ZonedDateTime
+)
+
 
 

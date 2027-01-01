@@ -74,6 +74,7 @@ import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.ToqueAmor
 import com.planpareja.app.ui.PlanParejaViewModel
 import com.planpareja.app.ui.auth.LoginScreen
+import com.planpareja.app.ui.dibujos.DrawingCanvasScreen
 import com.planpareja.app.ui.eventos.AddEditEventScreen
 import com.planpareja.app.ui.eventos.EventsCalendarScreen
 import com.planpareja.app.ui.eventos.MarkCompletedSheet
@@ -174,10 +175,15 @@ private sealed interface ModalSalidita {
 }
 
 @Composable
-fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
+fun PlanParejaAppRoot(
+    vm: PlanParejaViewModel,
+    abrirLienzoSolicitado: Boolean = false,
+    onConsumirAbrirLienzo: () -> Unit = {}
+) {
     val colors = PlanParejaTheme.colors
     val estadoSesion by vm.estadoSesion.collectAsStateWithLifecycle()
     val eventos by vm.eventos.collectAsStateWithLifecycle()
+    val dibujos by vm.dibujos.collectAsStateWithLifecycle()
     val proximaSalidita by vm.proximaSalidita.collectAsStateWithLifecycle()
     val saliditasFiltradas by vm.saliditasFiltradas.collectAsStateWithLifecycle()
     val celdasAlmanaque by vm.celdasAlmanaque.collectAsStateWithLifecycle()
@@ -215,6 +221,14 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
     var modalActivo by rememberSaveable(stateSaver = ModalSalidita.Saver) { mutableStateOf(ModalSalidita.Ninguno) }
     var modalPelicula by rememberSaveable(stateSaver = ModalPelicula.Saver) { mutableStateOf(ModalPelicula.Ninguno) }
     var mostrandoPantallaCodigoCreado by rememberSaveable { mutableStateOf(false) }
+    var mostrandoLienzo by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(abrirLienzoSolicitado, estadoSesion) {
+        if (abrirLienzoSolicitado && estadoSesion is EstadoSesionApp.ConPareja) {
+            mostrandoLienzo = true
+            onConsumirAbrirLienzo()
+        }
+    }
 
     val haySheetAbierto = modalActivo is ModalSalidita.MarcarCompletada || modalPelicula != ModalPelicula.Ninguno
 
@@ -326,7 +340,8 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
         bottomBar = {
             if (estadoSesion is EstadoSesionApp.ConPareja &&
                 rutaEditor is RutaEditor.Cerrado &&
-                !mostrandoPantallaCodigoCreado
+                !mostrandoPantallaCodigoCreado &&
+                !mostrandoLienzo
             ) {
                 PlanParejaBottomNavigationBar(
                     tabActual = tabActual,
@@ -404,6 +419,24 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                             onCerrarSesion = { vm.cerrarSesion() },
                             onMensajeCopiado = { vm.mostrarMensaje(it) }
                         )
+                    } else if (mostrandoLienzo) {
+                        BackHandler {
+                            mostrandoLienzo = false
+                        }
+                        val nombreCompanero = sesion.pareja.miembros
+                            .firstOrNull { it.id != sesion.usuario.id }
+                            ?.nombre
+                            ?: sesion.pareja.nombre
+                        DrawingCanvasScreen(
+                            nombrePareja = nombreCompanero,
+                            enviando = feedback.cargandoAccion,
+                            onVolver = { mostrandoLienzo = false },
+                            onEnviarDibujo = { bytes ->
+                                vm.enviarDibujo(bytes) {
+                                    mostrandoLienzo = false
+                                }
+                            }
+                        )
                     } else if (rutaEditor is RutaEditor.Abierto) {
                         BackHandler {
                             rutaEditor = RutaEditor.Cerrado
@@ -435,6 +468,8 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                                     TabPrincipal.INICIO -> {
                                         HomeDashboardScreen(
                                             pareja = sesion.pareja,
+                                            usuarioActualId = sesion.usuario.id,
+                                            dibujos = dibujos,
                                             proximaCita = proximaSalidita,
                                             esModoDemo = sesion.esDemo,
                                             ultimoToqueMillis = ultimoToqueMillis,
@@ -448,7 +483,8 @@ fun PlanParejaAppRoot(vm: PlanParejaViewModel) {
                                             onCompletarProximaCita = { ev ->
                                                 modalActivo = ModalSalidita.MarcarCompletada(ev.id)
                                             },
-                                            onRegenerarCodigo = { vm.regenerarCodigo() }
+                                            onRegenerarCodigo = { vm.regenerarCodigo() },
+                                            onAbrirLienzo = { mostrandoLienzo = true }
                                         )
                                     }
 

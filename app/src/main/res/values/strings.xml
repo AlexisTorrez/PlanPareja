@@ -80,4 +80,7 @@
     <string name="profile_delete_couple_title">¿Eliminar la pareja definitivamente?</string>
     <string name="profile_delete_couple_body">Esta acción no se puede deshacer: se eliminará \"%1$s\" junto con todas las saliditas, fotos y recuerdos compartidos.</string>
     <string name="profile_version_format">PlanPareja · v%1$s</string>
+
+    <!-- Widget Dibujitos -->
+    <string name="widget_dibujos_description">Muestra el último dibujito de tu pareja y el tuyo en la pantalla de inicio</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.planpareja.app
 
 import com.planpareja.app.domain.model.CompletarEventoInput
+import com.planpareja.app.domain.model.DibujoPareja
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.EstadoSesionApp
 import com.planpareja.app.domain.model.Evento
@@ -11,6 +12,7 @@ import com.planpareja.app.domain.model.Pelicula
 import com.planpareja.app.domain.model.PrevisualizacionPareja
 import com.planpareja.app.domain.model.ToqueAmor
 import com.planpareja.app.domain.repository.AuthRepository
+import com.planpareja.app.domain.repository.DibujosRepository
 import com.planpareja.app.domain.repository.EventosRepository
 import com.planpareja.app.domain.repository.LatidosRepository
 import com.planpareja.app.domain.repository.ParejaRepository
@@ -210,4 +212,11 @@ class FakeLatidosRepository : LatidosRepository {
         _ultimoToque.value = System.currentTimeMillis()
         return Result.success(Unit)
     }
+}
+
+class FakeDibujosRepository : DibujosRepository {
+    val _dibujos = MutableStateFlow<List<DibujoPareja>>(emptyList())
+    override val dibujos: StateFlow<List<DibujoPareja>> = _dibujos.asStateFlow()
+
+    override suspend fun enviarDibujo(webpBytes: ByteArray): Result<Unit> = Result.success(Unit)
 }

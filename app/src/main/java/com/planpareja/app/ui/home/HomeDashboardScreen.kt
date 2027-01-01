@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
@@ -74,8 +76,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import coil3.compose.AsyncImage
 import com.planpareja.app.core.util.AniversarioCalculator
 import com.planpareja.app.core.util.IntentUtils
+import com.planpareja.app.domain.model.DibujoPareja
 import com.planpareja.app.domain.model.EstadoEvento
 import com.planpareja.app.domain.model.Evento
 import com.planpareja.app.domain.model.ParejaInfo
@@ -91,6 +95,8 @@ import java.util.Locale
 @Composable
 fun HomeDashboardScreen(
     pareja: ParejaInfo,
+    usuarioActualId: String = "",
+    dibujos: List<DibujoPareja> = emptyList(),
     proximaCita: Evento?,
     esModoDemo: Boolean,
     onIrAEventos: () -> Unit,
@@ -98,6 +104,7 @@ fun HomeDashboardScreen(
     onCrearNuevaCita: () -> Unit,
     onCompletarProximaCita: (Evento) -> Unit,
     onRegenerarCodigo: () -> Unit,
+    onAbrirLienzo: () -> Unit = {},
     ultimoToqueMillis: Long = 0L,
     onEnviarLatido: () -> Unit = {},
     onMostrarMensaje: (String) -> Unit = {}
@@ -547,6 +554,141 @@ fun HomeDashboardScreen(
                         text = "Recuerdo",
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.accentAccessibleText
+                    )
+                }
+            }
+        }
+
+        // 6. Pizarra en pareja (preview 4x2 sincronizada con el Widget)
+        item {
+            val dibujoPropio = remember(dibujos, usuarioActualId) {
+                dibujos.firstOrNull { it.autorId == usuarioActualId }
+            }
+            val dibujoPareja = remember(dibujos, usuarioActualId) {
+                dibujos.firstOrNull { it.autorId != usuarioActualId }
+            }
+            val nombreCompanero = remember(pareja.miembros, usuarioActualId) {
+                pareja.miembros.firstOrNull { it.id != usuarioActualId }?.nombre
+            }
+
+            Card(
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.heroContainer),
+                border = BorderStroke(1.dp, colors.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onAbrirLienzo)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "PIZARRA EN PAREJA",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accentAccessibleText
+                            )
+                            Text(
+                                text = "Dibujitos para el widget",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.accent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Brush,
+                                    contentDescription = null,
+                                    tint = SurfaceWhite,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Dibujar",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = SurfaceWhite
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MiniCuadroDibujo(
+                            titulo = if (!nombreCompanero.isNullOrBlank()) "De $nombreCompanero ♥" else "Lo que me dibujó ♥",
+                            url = dibujoPareja?.urlFirmada,
+                            placeholder = "Sin dibujito aún",
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniCuadroDibujo(
+                            titulo = "Lo que le dibujé",
+                            url = dibujoPropio?.urlFirmada,
+                            placeholder = "Tocá para dibujar",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniCuadroDibujo(
+    titulo: String,
+    url: String?,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = PlanParejaTheme.colors
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(8.dp)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 2f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!url.isNullOrBlank()) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = titulo,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted
                     )
                 }
             }

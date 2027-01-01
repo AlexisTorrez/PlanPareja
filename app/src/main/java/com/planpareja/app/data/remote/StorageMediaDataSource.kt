@@ -49,6 +49,18 @@ class StorageMediaDataSource(
         }
     }
 
+    suspend fun subirDibujoUpsert(
+        supabase: SupabaseClient,
+        ruta: String,
+        bytes: ByteArray
+    ) {
+        ImageValidator.validarImagen(bytes)
+        supabase.storage.from(BUCKET_EVENTOS_MEDIA).upload(path = ruta, data = bytes) {
+            upsert = true
+        }
+        signedUrlCache.remove(ruta)
+    }
+
     suspend fun eliminarImagenesStorage(
         supabase: SupabaseClient,
         rutas: List<String?>

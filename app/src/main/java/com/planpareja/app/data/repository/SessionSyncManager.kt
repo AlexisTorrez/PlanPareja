@@ -37,7 +37,8 @@ class SessionSyncManager(
     private val sessionStore: SessionStore,
     private val eventosRepo: EventosRepositoryImpl,
     private val peliculasRepo: PeliculasRepositoryImpl,
-    private val latidosRepo: LatidosRepositoryImpl
+    private val latidosRepo: LatidosRepositoryImpl,
+    private val dibujosRepo: DibujosRepositoryImpl
 ) {
     private var canalRealtimeCambios: RealtimeChannel? = null
     private var jobRealtimeCambios: Job? = null
@@ -77,6 +78,7 @@ class SessionSyncManager(
         if (!saltarDirectoAPareja) {
             eventosRepo.establecerEventos(emptyList())
             peliculasRepo.establecerPeliculas(emptyList())
+            dibujosRepo.establecerDibujos(emptyList())
             sessionStore.actualizarEstado(EstadoSesionApp.SinPareja(usuario = usuarioDemo, esDemo = true))
             return
         }
@@ -110,6 +112,7 @@ class SessionSyncManager(
             sessionStore.enModoDemo = false
             eventosRepo.establecerEventos(emptyList())
             peliculasRepo.establecerPeliculas(emptyList())
+            dibujosRepo.establecerDibujos(emptyList())
             latidosRepo.resetearCooldown()
             sessionStore.actualizarEstado(EstadoSesionApp.NoAutenticado)
             return
@@ -127,6 +130,7 @@ class SessionSyncManager(
         runCatching { sessionStore.client?.auth?.signOut() }
         eventosRepo.establecerEventos(emptyList())
         peliculasRepo.establecerPeliculas(emptyList())
+        dibujosRepo.establecerDibujos(emptyList())
         latidosRepo.resetearCooldown()
         sessionStore.actualizarEstado(EstadoSesionApp.NoAutenticado)
     }
@@ -243,6 +247,7 @@ class SessionSyncManager(
             coroutineScope {
                 launch { eventosRepo.cargarEventosDePareja(parejaInfo.id, miembrosPerfiles) }
                 launch { runCatching { peliculasRepo.cargarPeliculasDePareja(parejaInfo.id, miembrosPerfiles) } }
+                launch { runCatching { dibujosRepo.cargarDibujosDePareja(parejaInfo.id, perfil.id, miembrosPerfiles) } }
                 launch { latidosRepo.suscribirCanalLatidos(parejaInfo.id, perfil.id) }
                 launch { suscribirCanalCambiosPareja(parejaInfo.id) }
                 launch { latidosRepo.cargarUltimoToqueRemoto(parejaInfo.id, perfil.id) }
@@ -326,6 +331,10 @@ class SessionSyncManager(
                 table = "pareja_miembros"
                 filter(FilterOperation("pareja_id", FilterOperator.EQ, parejaId))
             }
+            val flujoDibujos = canal.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "dibujos_pareja"
+                filter(FilterOperation("pareja_id", FilterOperator.EQ, parejaId))
+            }
 
             jobRealtimeCambios = sessionStore.scope.launch {
                 launch {
@@ -357,6 +366,16 @@ class SessionSyncManager(
                         val actual = sessionStore.estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
                         if (actual.pareja.id == parejaId && !actual.esDemo) {
                             refrescarContextoRemoto()
+                        }
+                    }
+                }
+                launch {
+                    flujoDibujos.collect {
+                        val actual = sessionStore.estadoSesion.value as? EstadoSesionApp.ConPareja ?: return@collect
+                        if (actual.pareja.id == parejaId && !actual.esDemo) {
+                            runCatching {
+                                dibujosRepo.cargarDibujosDePareja(parejaId, actual.usuario.id, actual.pareja.miembros)
+                            }
                         }
                     }
                 }

@@ -37,6 +37,7 @@ class PlanParejaViewModelTest {
     private lateinit var eventosRepo: FakeEventosRepository
     private lateinit var peliculasRepo: FakePeliculasRepository
     private lateinit var latidosRepo: FakeLatidosRepository
+    private lateinit var dibujosRepo: FakeDibujosRepository
     private lateinit var viewModel: PlanParejaViewModel
 
     @Before
@@ -47,12 +48,14 @@ class PlanParejaViewModelTest {
         eventosRepo = FakeEventosRepository()
         peliculasRepo = FakePeliculasRepository()
         latidosRepo = FakeLatidosRepository()
+        dibujosRepo = FakeDibujosRepository()
         viewModel = PlanParejaViewModel(
             authRepository = authRepo,
             parejaRepository = parejaRepo,
             eventosRepository = eventosRepo,
             peliculasRepository = peliculasRepo,
-            latidosRepository = latidosRepo
+            latidosRepository = latidosRepo,
+            dibujosRepository = dibujosRepo
         )
     }
 

@@ -1,6 +1,7 @@
 package com.planpareja.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -8,13 +9,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.planpareja.app.ui.PlanParejaViewModel
 import com.planpareja.app.ui.navigation.PlanParejaAppRoot
 import com.planpareja.app.ui.theme.PlanParejaTheme
+import com.planpareja.app.ui.widget.DibujosGlanceWidget
 import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private var abrirLienzoDesdeIntent by mutableStateOf(false)
 
     private val solicitarPermisoNotificaciones = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -24,12 +31,30 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         solicitarPermisoNotificacionesSiFalta()
+        procesarIntentWidget(intent)
 
         setContent {
             PlanParejaTheme {
                 val vm: PlanParejaViewModel = koinViewModel()
-                PlanParejaAppRoot(vm = vm)
+                PlanParejaAppRoot(
+                    vm = vm,
+                    abrirLienzoSolicitado = abrirLienzoDesdeIntent,
+                    onConsumirAbrirLienzo = { abrirLienzoDesdeIntent = false }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        procesarIntentWidget(intent)
+    }
+
+    private fun procesarIntentWidget(intent: Intent?) {
+        if (intent?.getBooleanExtra(DibujosGlanceWidget.EXTRA_ABRIR_LIENZO, false) == true) {
+            abrirLienzoDesdeIntent = true
+            intent.removeExtra(DibujosGlanceWidget.EXTRA_ABRIR_LIENZO)
         }
     }
 

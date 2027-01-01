@@ -200,5 +200,13 @@ data class ToqueAmorDto(
     @SerialName("creado_en") val creadoEn: String? = null
 )
 
+@Serializable
+data class DibujoParejaDto(
+    @SerialName("pareja_id") val parejaId: String,
+    @SerialName("autor_id") val autorId: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("actualizado_en") val actualizadoEn: String? = null
+)
+
 
 

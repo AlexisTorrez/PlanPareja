@@ -3,6 +3,7 @@ package com.planpareja.app.di
 import com.planpareja.app.core.network.SupabaseProvider
 import com.planpareja.app.data.remote.StorageMediaDataSource
 import com.planpareja.app.data.repository.AuthRepositoryImpl
+import com.planpareja.app.data.repository.DibujosRepositoryImpl
 import com.planpareja.app.data.repository.EventosRepositoryImpl
 import com.planpareja.app.data.repository.LatidosRepositoryImpl
 import com.planpareja.app.data.repository.ParejaRepositoryImpl
@@ -10,6 +11,7 @@ import com.planpareja.app.data.repository.PeliculasRepositoryImpl
 import com.planpareja.app.data.repository.SessionStore
 import com.planpareja.app.data.repository.SessionSyncManager
 import com.planpareja.app.domain.repository.AuthRepository
+import com.planpareja.app.domain.repository.DibujosRepository
 import com.planpareja.app.domain.repository.EventosRepository
 import com.planpareja.app.domain.repository.LatidosRepository
 import com.planpareja.app.domain.repository.ParejaRepository
@@ -26,13 +28,15 @@ val appModule = module {
     single { EventosRepositoryImpl(sessionStore = get(), storageMedia = get()) }
     single { PeliculasRepositoryImpl(sessionStore = get(), storageMedia = get()) }
     single { LatidosRepositoryImpl(context = androidContext(), sessionStore = get()) }
+    single { DibujosRepositoryImpl(context = androidContext(), sessionStore = get(), storageMedia = get()) }
 
     single {
         SessionSyncManager(
             sessionStore = get(),
             eventosRepo = get(),
             peliculasRepo = get(),
-            latidosRepo = get()
+            latidosRepo = get(),
+            dibujosRepo = get()
         )
     }
 
@@ -48,6 +52,7 @@ val appModule = module {
     single<EventosRepository> { get<EventosRepositoryImpl>() }
     single<PeliculasRepository> { get<PeliculasRepositoryImpl>() }
     single<LatidosRepository> { get<LatidosRepositoryImpl>() }
+    single<DibujosRepository> { get<DibujosRepositoryImpl>() }
 
     viewModel {
         PlanParejaViewModel(
@@ -55,7 +60,8 @@ val appModule = module {
             parejaRepository = get(),
             eventosRepository = get(),
             peliculasRepository = get(),
-            latidosRepository = get()
+            latidosRepository = get(),
+            dibujosRepository = get()
         )
     }
 }

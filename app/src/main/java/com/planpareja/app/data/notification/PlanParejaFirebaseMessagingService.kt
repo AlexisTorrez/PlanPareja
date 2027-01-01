@@ -11,6 +11,8 @@ import com.planpareja.app.MainActivity
 import com.planpareja.app.PlanParejaApplication
 import com.planpareja.app.R
 import com.planpareja.app.domain.repository.AuthRepository
+import com.planpareja.app.ui.widget.DibujosGlanceWidget
+import com.planpareja.app.ui.widget.WidgetDibujosStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,7 +41,32 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService(), KoinCompo
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
 
-        val remitente = remoteMessage.data["remitente"]?.takeIf { it.isNotBlank() }
+        val tipo = remoteMessage.data["tipo"]
+        val remitente = remoteMessage.data["remitente"]
+            ?.takeIf { it.isNotBlank() }
+            ?: remoteMessage.data["nombre_remitente"]?.takeIf { it.isNotBlank() }
+
+        if (tipo == "dibujo") {
+            val signedUrl = remoteMessage.data["signed_url"].orEmpty()
+            if (signedUrl.isNotBlank()) {
+                serviceScope.launch {
+                    WidgetDibujosStorage.descargarYGuardarDesdeUrl(
+                        context = applicationContext,
+                        signedUrl = signedUrl,
+                        esPropio = false,
+                        nombreAutor = remitente
+                    )
+                }
+            }
+            val tituloDibujo = "Nuevo dibujito 🎨"
+            val cuerpoDibujo = if (remitente != null) {
+                "¡$remitente te envió un dibujito nuevo!"
+            } else {
+                "Tu pareja te envió un dibujito nuevo"
+            }
+            mostrarNotificacion(tituloDibujo, cuerpoDibujo, abrirLienzo = true)
+            return
+        }
 
         val titulo = remoteMessage.notification?.title
             ?: remoteMessage.data["titulo"]
@@ -53,12 +80,15 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService(), KoinCompo
                 "Tu pareja te acaba de enviar un latido de amor"
             }
 
-        mostrarNotificacion(titulo, cuerpo)
+        mostrarNotificacion(titulo, cuerpo, abrirLienzo = false)
     }
 
-    private fun mostrarNotificacion(titulo: String, cuerpo: String) {
+    private fun mostrarNotificacion(titulo: String, cuerpo: String, abrirLienzo: Boolean = false) {
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (abrirLienzo) {
+                putExtra(DibujosGlanceWidget.EXTRA_ABRIR_LIENZO, true)
+            }
         }
 
         val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

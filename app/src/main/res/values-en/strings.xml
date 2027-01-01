@@ -80,4 +80,7 @@
     <string name="profile_delete_couple_title">Delete couple space permanently?</string>
     <string name="profile_delete_couple_body">This cannot be undone: \"%1$s\" and all shared dates, photos, and memories will be permanently deleted.</string>
     <string name="profile_version_format">PlanPareja · v%1$s</string>
+
+    <!-- Drawings Widget -->
+    <string name="widget_dibujos_description">Shows your partner\u0027s latest drawing and yours on your home screen</string>
 </resources>
