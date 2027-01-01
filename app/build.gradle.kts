@@ -35,10 +35,28 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${propOrEmpty("GOOGLE_WEB_CLIENT_ID")}\"")
     }
 
+    val releaseStorePath = propOrEmpty("RELEASE_STORE_FILE")
+    val releaseStoreFile = if (releaseStorePath.isNotEmpty()) rootProject.file(releaseStorePath) else null
+    val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = propOrEmpty("RELEASE_STORE_PASSWORD")
+                keyAlias = propOrEmpty("RELEASE_KEY_ALIAS")
+                keyPassword = propOrEmpty("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

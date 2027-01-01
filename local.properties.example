@@ -4,3 +4,9 @@ SUPABASE_URL=https://tu-proyecto.supabase.co
 SUPABASE_PUBLISHABLE_KEY=tu_publishable_o_anon_key
 GOOGLE_WEB_CLIENT_ID=tu_web_client_id.apps.googleusercontent.com
 
+# Opcional: firma de release para generar APKs optimizados con R8
+# RELEASE_STORE_FILE=keystore/planpareja-release.jks
+# RELEASE_STORE_PASSWORD=tu_password
+# RELEASE_KEY_ALIAS=planpareja
+# RELEASE_KEY_PASSWORD=tu_password
+

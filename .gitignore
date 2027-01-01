@@ -7,6 +7,9 @@ app/google-services.json
 *.iml
 *.apk
 *.aab
+*.jks
+*.keystore
+keystore/
 .DS_Store
 supabase/.temp/
 PlanPareja (1).md
