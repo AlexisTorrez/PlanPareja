@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.planpareja.app.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -24,6 +25,7 @@ object WidgetDibujosStorage {
     private const val KEY_AUTOR_PAREJA = "autor_pareja_nombre"
     private const val MAX_WIDTH = 540
     private const val MAX_HEIGHT = 360
+    private const val MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024 // 2 MB máximo para descarga segura del widget
 
     private fun carpeta(context: Context): File =
         File(context.applicationContext.filesDir, DIR_DIBUJOS).apply {
@@ -85,15 +87,33 @@ object WidgetDibujosStorage {
         esPropio: Boolean,
         nombreAutor: String? = null
     ) {
-        if (signedUrl.isBlank()) return
+        if (!esUrlSupabaseSegura(signedUrl)) return
         val bytes = withContext(Dispatchers.IO) {
             runCatching {
                 val conn = (URL(signedUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                     requestMethod = "GET"
+                    instanceFollowRedirects = false
                 }
-                conn.inputStream.use { it.readBytes() }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    conn.inputStream.use { input ->
+                        val buffer = ByteArray(8192)
+                        val out = ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            total += read
+                            if (total > MAX_DOWNLOAD_BYTES) return@runCatching null
+                            out.write(buffer, 0, read)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    conn.disconnect()
+                }
             }.getOrNull()
         } ?: return
 
@@ -102,6 +122,19 @@ object WidgetDibujosStorage {
         } else {
             guardarBytesParejaYActualizarWidget(context, bytes, nombreAutor)
         }
+    }
+
+    private fun esUrlSupabaseSegura(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return false
+        val parsed = runCatching { URL(trimmed) }.getOrNull() ?: return false
+        if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+        val supabaseBase = BuildConfig.SUPABASE_URL.trim()
+        if (supabaseBase.isNotEmpty()) {
+            val expectedHost = runCatching { URL(supabaseBase).host }.getOrNull() ?: return false
+            if (!parsed.host.equals(expectedHost, ignoreCase = true)) return false
+        }
+        return true
     }
 
     suspend fun limpiarTodoYActualizarWidget(context: Context) {

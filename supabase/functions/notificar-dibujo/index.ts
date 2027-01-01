@@ -102,7 +102,8 @@ serve(async (req) => {
       headers: { "Content-Type": "application/json" },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("Error en notificar-dibujo:", error);
+    return new Response(JSON.stringify({ error: "Error interno al procesar la notificación" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
