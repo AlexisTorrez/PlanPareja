@@ -25,8 +25,22 @@ class DibujosRepositoryImpl(
     private val _dibujos = MutableStateFlow<List<DibujoPareja>>(emptyList())
     override val dibujos: StateFlow<List<DibujoPareja>> = _dibujos.asStateFlow()
 
+    @Volatile
+    private var ultimoRefrescoMs = 0L
+
     internal fun establecerDibujos(lista: List<DibujoPareja>) {
         _dibujos.value = lista
+    }
+
+    override suspend fun refrescarDibujos() {
+        val sesion = sessionStore.estadoSesion.value as? EstadoSesionApp.ConPareja ?: return
+        if (sesion.esDemo) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoRefrescoMs < 3_000L) return
+        ultimoRefrescoMs = ahora
+        runCatching {
+            cargarDibujosDePareja(sesion.pareja.id, sesion.usuario.id, sesion.pareja.miembros)
+        }
     }
 
     internal suspend fun cargarDibujosDePareja(
@@ -43,7 +57,9 @@ class DibujosRepositoryImpl(
                 .decodeList<DibujoParejaDto>()
         }.getOrDefault(emptyList())
 
-        val urlsFirmadas = storageMedia.resolverUrlsImagenesPrivadas(dtos.map { it.storagePath })
+        val rutas = dtos.map { it.storagePath }
+        storageMedia.invalidarCacheRutas(rutas)
+        val urlsFirmadas = storageMedia.resolverUrlsImagenesPrivadas(rutas)
         val nombres = miembros.associate { it.id to it.nombre }
 
         val dominio = dtos.map { dto ->

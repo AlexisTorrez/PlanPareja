@@ -7,4 +7,6 @@ interface DibujosRepository {
     val dibujos: StateFlow<List<DibujoPareja>>
 
     suspend fun enviarDibujo(webpBytes: ByteArray): Result<Unit>
+
+    suspend fun refrescarDibujos() {}
 }

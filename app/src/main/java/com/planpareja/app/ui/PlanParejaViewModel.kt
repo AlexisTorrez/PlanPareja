@@ -515,6 +515,12 @@ class PlanParejaViewModel(
         }
     }
 
+    fun refrescarDibujosEnPrimerPlano() {
+        viewModelScope.launch {
+            dibujosRepository.refrescarDibujos()
+        }
+    }
+
     private fun reportarError(err: Throwable, fallback: String, detenerCarga: Boolean = false) {
         ErrorMapper.registrarSiDebug("PlanParejaVM", err)
         val amigable = ErrorMapper.mensajeAmigable(err, fallback)

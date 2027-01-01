@@ -84,6 +84,10 @@ class StorageMediaDataSource(
         }
     }
 
+    fun invalidarCacheRutas(rutas: List<String?>) {
+        rutas.mapNotNull { extraerRutaStorage(it) }.forEach { signedUrlCache.remove(it) }
+    }
+
     suspend fun resolverUrlImagenPrivada(valor: String?): String? {
         if (valor.isNullOrBlank()) return null
         val ruta = extraerRutaStorage(valor) ?: return valor

@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -49,13 +51,17 @@ class PlanParejaFirebaseMessagingService : FirebaseMessagingService(), KoinCompo
         if (tipo == "dibujo") {
             val signedUrl = remoteMessage.data["signed_url"].orEmpty()
             if (signedUrl.isNotBlank()) {
-                serviceScope.launch {
-                    WidgetDibujosStorage.descargarYGuardarDesdeUrl(
-                        context = applicationContext,
-                        signedUrl = signedUrl,
-                        esPropio = false,
-                        nombreAutor = remitente
-                    )
+                // Esperar la descarga y actualización del widget dentro de la ventana WakeLock de FCM
+                // para evitar que Android congele el proceso antes de reflejar el nuevo dibujo.
+                runBlocking(Dispatchers.IO) {
+                    withTimeoutOrNull(8_000L) {
+                        WidgetDibujosStorage.descargarYGuardarDesdeUrl(
+                            context = applicationContext,
+                            signedUrl = signedUrl,
+                            esPropio = false,
+                            nombreAutor = remitente
+                        )
+                    }
                 }
             }
             val tituloDibujo = "Nuevo dibujito 🎨"

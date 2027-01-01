@@ -9,10 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.planpareja.app.ui.PlanParejaViewModel
 import com.planpareja.app.ui.navigation.PlanParejaAppRoot
 import com.planpareja.app.ui.theme.PlanParejaTheme
@@ -36,6 +40,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             PlanParejaTheme {
                 val vm: PlanParejaViewModel = koinViewModel()
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner, vm) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            vm.refrescarDibujosEnPrimerPlano()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
                 PlanParejaAppRoot(
                     vm = vm,
                     abrirLienzoSolicitado = abrirLienzoDesdeIntent,
