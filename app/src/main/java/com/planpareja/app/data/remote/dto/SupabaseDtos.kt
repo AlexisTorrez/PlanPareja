@@ -208,5 +208,27 @@ data class DibujoParejaDto(
     @SerialName("actualizado_en") val actualizadoEn: String? = null
 )
 
+@Serializable
+data class ContextoInvitacionDto(
+    val codigo: String,
+    @SerialName("expira_en") val expiraEn: String
+)
+
+@Serializable
+data class ContextoParejaDetalleDto(
+    val id: String,
+    val nombre: String,
+    @SerialName("fecha_aniversario") val fechaAniversario: String? = null,
+    @SerialName("creador_id") val creadorId: String? = null,
+    val miembros: List<UsuarioDto> = emptyList(),
+    @SerialName("invitacion_activa") val invitacionActiva: ContextoInvitacionDto? = null
+)
+
+@Serializable
+data class ContextoParejaRpcResponse(
+    val usuario: UsuarioDto? = null,
+    val pareja: ContextoParejaDetalleDto? = null
+)
+
 
 

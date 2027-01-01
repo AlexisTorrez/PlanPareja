@@ -123,7 +123,7 @@ fun AvatarMinimalista(
     ) {
         if (usuario != null && !usuario.avatarUrl.isNullOrBlank()) {
             AsyncImage(
-                model = usuario.avatarUrl,
+                model = rememberImmutableImageRequest(usuario.avatarUrl, maxSizePx = 220),
                 contentDescription = usuario.nombre,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -182,7 +182,7 @@ fun PortadaEventoMinimalista(
     ) {
         if (!portadaUrl.isNullOrBlank()) {
             AsyncImage(
-                model = portadaUrl,
+                model = rememberImmutableImageRequest(portadaUrl, maxSizePx = 720),
                 contentDescription = categoria.etiqueta,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -241,7 +241,7 @@ fun MinimalMovieCover(
     ) {
         if (!portadaUrl.isNullOrBlank()) {
             AsyncImage(
-                model = portadaUrl,
+                model = rememberImmutableImageRequest(portadaUrl, maxSizePx = 360),
                 contentDescription = "Póster de la película",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

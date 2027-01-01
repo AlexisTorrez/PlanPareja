@@ -86,6 +86,7 @@ import com.planpareja.app.domain.model.ParejaInfo
 import com.planpareja.app.ui.components.ParejaAvataresSuperpuestos
 import com.planpareja.app.ui.components.PlanParejaLogo
 import com.planpareja.app.ui.components.PortadaEventoMinimalista
+import com.planpareja.app.ui.components.rememberMutableImageRequest
 import com.planpareja.app.ui.theme.PlanParejaTheme
 import com.planpareja.app.ui.theme.SurfaceWhite
 import java.time.LocalDate
@@ -631,12 +632,14 @@ fun HomeDashboardScreen(
                         MiniCuadroDibujo(
                             titulo = if (!nombreCompanero.isNullOrBlank()) "De $nombreCompanero ♥" else "Lo que me dibujó ♥",
                             url = dibujoPareja?.urlFirmada,
+                            versionKey = dibujoPareja?.actualizadoEn?.toInstant()?.toEpochMilli()?.toString(),
                             placeholder = "Sin dibujito aún",
                             modifier = Modifier.weight(1f)
                         )
                         MiniCuadroDibujo(
                             titulo = "Lo que le dibujé",
                             url = dibujoPropio?.urlFirmada,
+                            versionKey = dibujoPropio?.actualizadoEn?.toInstant()?.toEpochMilli()?.toString(),
                             placeholder = "Tocá para dibujar",
                             modifier = Modifier.weight(1f)
                         )
@@ -651,6 +654,7 @@ fun HomeDashboardScreen(
 private fun MiniCuadroDibujo(
     titulo: String,
     url: String?,
+    versionKey: String?,
     placeholder: String,
     modifier: Modifier = Modifier
 ) {
@@ -680,7 +684,7 @@ private fun MiniCuadroDibujo(
             ) {
                 if (!url.isNullOrBlank()) {
                     AsyncImage(
-                        model = url,
+                        model = rememberMutableImageRequest(url = url, versionKey = versionKey, maxSizePx = 540),
                         contentDescription = titulo,
                         modifier = Modifier.fillMaxSize()
                     )

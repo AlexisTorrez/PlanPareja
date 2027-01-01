@@ -2,10 +2,7 @@ package com.planpareja.app.data.repository
 
 import com.google.firebase.messaging.FirebaseMessaging
 import com.planpareja.app.data.demo.DemoDataFactory
-import com.planpareja.app.data.remote.dto.InvitacionParejaDto
-import com.planpareja.app.data.remote.dto.ParejaDto
-import com.planpareja.app.data.remote.dto.ParejaMiembroDto
-import com.planpareja.app.data.remote.dto.UsuarioDto
+import com.planpareja.app.data.remote.dto.ContextoParejaRpcResponse
 import com.planpareja.app.data.remote.parseTimestamp
 import com.planpareja.app.data.remote.toDomain
 import com.planpareja.app.domain.model.EstadoSesionApp
@@ -15,7 +12,7 @@ import com.planpareja.app.domain.model.UsuarioPerfil
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.filter.FilterOperation
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
@@ -147,11 +144,10 @@ class SessionSyncManager(
 
             latidosRepo.cargarCooldownLocal(authUser.id)
 
-            val perfil = runCatching {
-                supabase.from("usuarios")
-                    .select { filter { eq("id", authUser.id) } }
-                    .decodeSingleOrNull<UsuarioDto>()
-            }.getOrNull()?.toDomain() ?: UsuarioPerfil(
+            val contexto = supabase.postgrest.rpc("obtener_contexto_pareja")
+                .decodeAsOrNull<ContextoParejaRpcResponse>()
+
+            val perfil = contexto?.usuario?.toDomain() ?: UsuarioPerfil(
                 id = authUser.id,
                 email = authUser.email.orEmpty(),
                 nombre = authUser.userMetadata?.get("full_name")?.toString()?.trim('"')
@@ -161,77 +157,33 @@ class SessionSyncManager(
 
             sincronizarFcmToken(perfil.id)
 
-            val membresia = runCatching {
-                supabase.from("pareja_miembros")
-                    .select { filter { eq("usuario_id", authUser.id) } }
-                    .decodeSingleOrNull<ParejaMiembroDto>()
-            }.getOrNull()
-
-            if (membresia == null) {
+            val parejaContexto = contexto?.pareja
+            if (parejaContexto == null) {
                 latidosRepo.desuscribirCanalLatidos()
                 eventosRepo.establecerEventos(emptyList())
                 peliculasRepo.establecerPeliculas(emptyList())
+                dibujosRepo.establecerDibujos(emptyList())
                 sessionStore.actualizarEstado(EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false))
                 return
             }
 
-            val parejaDto = supabase.from("parejas")
-                .select { filter { eq("id", membresia.parejaId) } }
-                .decodeSingleOrNull<ParejaDto>()
+            val miembrosPerfiles = parejaContexto.miembros.map { it.toDomain() }
+                .ifEmpty { listOf(perfil) }
 
-            if (parejaDto == null) {
-                latidosRepo.desuscribirCanalLatidos()
-                eventosRepo.establecerEventos(emptyList())
-                peliculasRepo.establecerPeliculas(emptyList())
-                sessionStore.actualizarEstado(EstadoSesionApp.SinPareja(usuario = perfil, esDemo = false))
-                return
-            }
-
-            val todasMembresias = supabase.from("pareja_miembros")
-                .select { filter { eq("pareja_id", parejaDto.id) } }
-                .decodeList<ParejaMiembroDto>()
-
-            val miembrosIds = todasMembresias.map { it.usuarioId }
-            val creadorId = todasMembresias.firstOrNull { it.rol == "creador" }?.usuarioId
-
-            val miembrosPerfiles = if (miembrosIds.isNotEmpty()) {
-                supabase.from("usuarios")
-                    .select { filter { isIn("id", miembrosIds) } }
-                    .decodeList<UsuarioDto>()
-                    .map { it.toDomain() }
-            } else {
-                listOf(perfil)
-            }
-
-            val invitacionActiva = if (miembrosPerfiles.size < 2) {
-                runCatching {
-                    supabase.from("invitaciones_pareja")
-                        .select {
-                            filter {
-                                eq("pareja_id", parejaDto.id)
-                                eq("usado", false)
-                            }
-                            order("creado_en", Order.DESCENDING)
-                            limit(1)
-                        }
-                        .decodeSingleOrNull<InvitacionParejaDto>()
-                }.getOrNull()?.let { inv ->
-                    val expira = parseTimestamp(inv.expiraEn)
-                    if (expira.isAfter(ZonedDateTime.now())) {
-                        InvitacionActiva(codigo = inv.codigo, expiraEn = expira)
-                    } else {
-                        null
-                    }
+            val invitacionActiva = parejaContexto.invitacionActiva?.let { inv ->
+                val expira = parseTimestamp(inv.expiraEn)
+                if (expira.isAfter(ZonedDateTime.now())) {
+                    InvitacionActiva(codigo = inv.codigo, expiraEn = expira)
+                } else {
+                    null
                 }
-            } else {
-                null
             }
 
             val parejaInfo = ParejaInfo(
-                id = parejaDto.id,
-                nombre = parejaDto.nombre,
-                fechaAniversario = parejaDto.fechaAniversario?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                creadorId = creadorId,
+                id = parejaContexto.id,
+                nombre = parejaContexto.nombre,
+                fechaAniversario = parejaContexto.fechaAniversario?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                creadorId = parejaContexto.creadorId,
                 miembros = miembrosPerfiles,
                 invitacionActiva = invitacionActiva
             )
